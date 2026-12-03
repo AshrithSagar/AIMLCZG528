@@ -1,0 +1,23 @@
+# The warehouse map: one source of truth for the simulator, the models, RViz and Gazebo.
+# Units: metres. The map frame's origin is the bottom-left corner.
+# Every obstacle is an axis-aligned box: centre (x, y) and size (size_x, size_y).
+# To add an obstacle: add one entry under `boxes` and relaunch.
+
+width: 10.0
+height: 8.0
+
+boxes:
+  # outer walls
+  - {name: wall_south, x: 5.0,  y: 0.05, size_x: 10.0, size_y: 0.1}
+  - {name: wall_north, x: 5.0,  y: 7.95, size_x: 10.0, size_y: 0.1}
+  - {name: wall_west,  x: 0.05, y: 4.0,  size_x: 0.1,  size_y: 8.0}
+  - {name: wall_east,  x: 9.95, y: 4.0,  size_x: 0.1,  size_y: 8.0}
+
+  # three rows of shelves, with two aisles between them
+  - {name: shelf_1, x: 5.5, y: 2.4, size_x: 6.0, size_y: 0.6}
+  - {name: shelf_2, x: 5.5, y: 4.0, size_x: 6.0, size_y: 0.6}
+  - {name: shelf_3, x: 5.5, y: 5.6, size_x: 6.0, size_y: 0.6}
+
+  # a charging dock and a pillar, so the corners don't all look alike
+  - {name: dock,   x: 0.4, y: 1.0, size_x: 0.4, size_y: 0.6}
+  - {name: pillar, x: 0.6, y: 4.0, size_x: 0.4, size_y: 0.4}

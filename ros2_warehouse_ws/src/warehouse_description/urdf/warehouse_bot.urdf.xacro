@@ -1,0 +1,152 @@
+<?xml version="1.0"?>
+<!--
+  warehouse_bot: a small differential-drive robot with a 2-D LiDAR.
+
+  Links:  base_link (on the floor, between the wheels) -> left_wheel, right_wheel, caster, lidar_link
+  The `gazebo` argument adds the Gazebo plugins (drive, odometry, ground truth, LiDAR); RViz-only runs don't need them.
+-->
+<robot name="warehouse_bot" xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <xacro:arg name="gazebo" default="false" />
+  <xacro:arg name="lidar_beams" default="9" />
+  <xacro:arg name="lidar_fov_deg" default="270" />
+
+  <xacro:property name="body_l" value="0.40" />
+  <xacro:property name="body_w" value="0.30" />
+  <xacro:property name="body_h" value="0.12" />
+  <xacro:property name="wheel_r" value="0.05" />
+  <xacro:property name="wheel_w" value="0.03" />
+  <xacro:property name="wheel_sep" value="0.34" />
+
+  <material name="body"><color rgba="0.20 0.45 0.80 1" /></material>
+  <material name="tyre"><color rgba="0.10 0.10 0.10 1" /></material>
+  <material name="sensor"><color rgba="0.95 0.50 0.10 1" /></material>
+
+  <!-- inertia of a solid box / cylinder (needed by Gazebo's physics only) -->
+  <xacro:macro name="box_inertia" params="m x y z">
+    <inertial><mass value="${m}" />
+      <inertia ixx="${m*(y*y+z*z)/12}" ixy="0" ixz="0" iyy="${m*(x*x+z*z)/12}" iyz="0" izz="${m*(x*x+y*y)/12}" />
+    </inertial>
+  </xacro:macro>
+  <xacro:macro name="cylinder_inertia" params="m r h">
+    <inertial><mass value="${m}" />
+      <inertia ixx="${m*(3*r*r+h*h)/12}" ixy="0" ixz="0" iyy="${m*(3*r*r+h*h)/12}" iyz="0" izz="${m*r*r/2}" />
+    </inertial>
+  </xacro:macro>
+
+  <!-- ============================ body ============================ -->
+  <link name="base_link">
+    <visual>
+      <origin xyz="-0.05 0 ${wheel_r + body_h/2}" />
+      <geometry><box size="${body_l} ${body_w} ${body_h}" /></geometry>
+      <material name="body" />
+    </visual>
+    <collision>
+      <origin xyz="-0.05 0 ${wheel_r + body_h/2}" />
+      <geometry><box size="${body_l} ${body_w} ${body_h}" /></geometry>
+    </collision>
+    <xacro:box_inertia m="4.0" x="${body_l}" y="${body_w}" z="${body_h}" />
+  </link>
+
+  <!-- ============================ wheels ========================== -->
+  <xacro:macro name="wheel" params="side y">
+    <link name="${side}_wheel">
+      <visual>
+        <origin rpy="${pi/2} 0 0" />
+        <geometry><cylinder radius="${wheel_r}" length="${wheel_w}" /></geometry>
+        <material name="tyre" />
+      </visual>
+      <collision>
+        <origin rpy="${pi/2} 0 0" />
+        <geometry><cylinder radius="${wheel_r}" length="${wheel_w}" /></geometry>
+      </collision>
+      <xacro:cylinder_inertia m="0.3" r="${wheel_r}" h="${wheel_w}" />
+    </link>
+    <joint name="${side}_wheel_joint" type="continuous">
+      <parent link="base_link" />
+      <child link="${side}_wheel" />
+      <origin xyz="0 ${y} ${wheel_r}" />
+      <axis xyz="0 1 0" />
+    </joint>
+  </xacro:macro>
+  <xacro:wheel side="left" y="${wheel_sep/2}" />
+  <xacro:wheel side="right" y="${-wheel_sep/2}" />
+
+  <link name="caster">
+    <visual><geometry><sphere radius="0.025" /></geometry><material name="tyre" /></visual>
+    <collision><geometry><sphere radius="0.025" /></geometry></collision>
+    <inertial><mass value="0.05" /><inertia ixx="1e-5" ixy="0" ixz="0" iyy="1e-5" iyz="0" izz="1e-5" /></inertial>
+  </link>
+  <joint name="caster_joint" type="fixed">
+    <parent link="base_link" />
+    <child link="caster" />
+    <origin xyz="-0.20 0 0.025" />
+  </joint>
+
+  <!-- ============================ LiDAR =========================== -->
+  <link name="lidar_link">
+    <visual>
+      <geometry><cylinder radius="0.04" length="0.05" /></geometry>
+      <material name="sensor" />
+    </visual>
+    <xacro:cylinder_inertia m="0.1" r="0.04" h="0.05" />
+  </link>
+  <joint name="lidar_joint" type="fixed">
+    <parent link="base_link" />
+    <child link="lidar_link" />
+    <origin xyz="0 0 ${wheel_r + body_h + 0.025}" />
+  </joint>
+
+  <!-- ===================== Gazebo only (gz-sim Harmonic) ===================== -->
+  <xacro:if value="$(arg gazebo)">
+    <gazebo reference="caster"><mu1>0.0</mu1><mu2>0.0</mu2></gazebo>
+
+    <gazebo reference="lidar_link">
+      <sensor name="lidar" type="gpu_lidar">
+        <topic>scan</topic>
+        <gz_frame_id>base_link</gz_frame_id>
+        <update_rate>5</update_rate>
+        <always_on>true</always_on>
+        <visualize>true</visualize>
+        <lidar>
+          <scan><horizontal>
+            <samples>$(arg lidar_beams)</samples>
+            <resolution>1</resolution>
+            <min_angle>${-pi*$(arg lidar_fov_deg)/360}</min_angle>
+            <max_angle>${pi*$(arg lidar_fov_deg)/360}</max_angle>
+          </horizontal></scan>
+          <range><min>0.1</min><max>10.0</max><resolution>0.01</resolution></range>
+          <noise><type>gaussian</type><mean>0.0</mean><stddev>0.05</stddev></noise>
+        </lidar>
+      </sensor>
+    </gazebo>
+
+    <gazebo>
+      <!-- drive with /cmd_vel; publishes wheel odometry on /odom -->
+      <plugin filename="gz-sim-diff-drive-system" name="gz::sim::systems::DiffDrive">
+        <left_joint>left_wheel_joint</left_joint>
+        <right_joint>right_wheel_joint</right_joint>
+        <wheel_separation>${wheel_sep}</wheel_separation>
+        <wheel_radius>${wheel_r}</wheel_radius>
+        <topic>cmd_vel</topic>
+        <odom_topic>odom</odom_topic>
+        <tf_topic>gz_odom_tf</tf_topic>  <!-- not bridged: robot_tf_node owns the robot's TF -->
+        <frame_id>map</frame_id>
+        <child_frame_id>base_link</child_frame_id>
+        <odom_publish_frequency>20</odom_publish_frequency>
+      </plugin>
+      <!-- ground truth: where Gazebo really has the robot -->
+      <plugin filename="gz-sim-odometry-publisher-system" name="gz::sim::systems::OdometryPublisher">
+        <odom_frame>map</odom_frame>
+        <robot_base_frame>base_link</robot_base_frame>
+        <odom_topic>ground_truth/odom</odom_topic>
+        <tf_topic>gz_truth_tf</tf_topic>
+        <odom_publish_frequency>20</odom_publish_frequency>
+        <dimensions>2</dimensions>
+      </plugin>
+      <plugin filename="gz-sim-joint-state-publisher-system" name="gz::sim::systems::JointStatePublisher">
+        <topic>joint_states</topic>
+      </plugin>
+    </gazebo>
+  </xacro:if>
+</robot>
