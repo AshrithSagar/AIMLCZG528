@@ -1,52 +1,79 @@
 # ros2_warehouse_ws
 
-A small warehouse robot for the AIMLCZG528 lab webinars (ROS 2 Jazzy):
+A small warehouse robot demo:
 
-- **W1, sensor and motion model:** what a LiDAR beam tells the robot, how odometry drifts, and how the two together localise the robot.
+- **W1, sensor and motion model:** what a laser beam tells the robot, and how odometry drifts.
 - **W2, ML for localisation:** builds on W1. A small classifier picks how many candidate poses the localiser checks.
 
-Everything runs on a CPU. Gazebo is optional (`sim:=gazebo`).
+Most of it runs on a CPU. Gazebo is optional (`sim:=gazebo`).
 
-## Build
+## Getting started
+
+### On the BITS virtual lab
+
+ROS 2 Jazzy and the packages below are already installed.
 
 ```shell
-source /opt/ros/jazzy/setup.bash
-sudo apt install -y ros-jazzy-xacro ros-jazzy-joint-state-publisher ros-jazzy-joint-state-publisher-gui \
-                    ros-jazzy-teleop-twist-keyboard python3-numpy python3-yaml python3-sklearn python3-joblib
-cd ros2_warehouse_ws
+conda deactivate                     # ROS uses the system Python, not conda's
+cd ~/workspace                       # only this folder is kept when the VM is terminated
+git clone https://github.com/AshrithSagar/AIMLCZG528.git
+cd AIMLCZG528/ros2_warehouse_ws
 colcon build --symlink-install
-source install/setup.bash
+source install/setup.bash            # Have to do this in every new terminal opened.
 ```
 
-Optional, for Gazebo: `sudo apt install -y ros-jazzy-ros-gz`.
+Keep everything you want to keep inside the `workspace` folder: everything outside it is wiped when the VM is terminated.
 
-## Run (W1)
+## Run (Webinar-1)
 
-Drive the robot in a second terminal: `ros2 run teleop_twist_keyboard teleop_twist_keyboard`.
+Drive the robot from a second terminal (after `source install/setup.bash`): `ros2 run teleop_twist_keyboard teleop_twist_keyboard`. Keys: `i` forward, `,` back, `j`/`l` turn.
+
+### Part 1: the sensor model
 
 ```shell
-# Part 1: the beam model at a known pose. Red = measured beams (z_m), green = expected beams (z_e)
 ros2 launch warehouse_lab sensor_model.launch.py
 ros2 param set /simulator_node num_beams 9            # more beams
 ros2 param set /simulator_node range_noise 0.3        # a noisier sensor
 ros2 param set /sensor_model_node sigma_hit 0.3       # a more tolerant model
+```
 
-# Part 2a: a motion model on its own. The particle cloud spreads as the robot drives
+What you see, with a known map m and the robot's known pose x:
+
+- **red beams and dots:** what the laser measured, z_m;
+- **green beams:** what the map says the laser _should_ measure from this pose, z_e;
+- **text at each beam:** z_m, z_e, the error z_m − z_e, and p(z_k | x, m), how well that reading fits. The beam model scores the error: small error, high p.
+
+### Part 2: the motion model
+
+```shell
 ros2 launch warehouse_lab motion_model.launch.py                          # velocity model
 ros2 launch warehouse_lab motion_model.launch.py motion_model:=odometry   # odometry model
-ros2 service call /motion_model/reset std_srvs/srv/Trigger
-
-# Part 2b: motion + sensor = localisation (the robot patrols by itself)
-ros2 launch warehouse_lab localization.launch.py                      # perfect odometry
-ros2 launch warehouse_lab localization.launch.py odom_noise:=0.1      # drifting odometry, corrected by the scans
-ros2 param set /localizer_node correct false                          # dead reckoning only
-ros2 param set /localizer_node num_candidates 9                       # more hypotheses
-ros2 param set /simulator_node odom_turn_bias 0.05                    # a systematic turning error
-
-# In Gazebo, and just the robot model
-ros2 launch warehouse_lab sensor_model.launch.py sim:=gazebo          # any launch file, in Gazebo
-ros2 launch warehouse_description display.launch.py
+ros2 service call /motion_model/reset std_srvs/srv/Trigger                # start the cloud again
 ```
+
+The **blue arrows** are possible poses (particles) predicted by the motion model alone. With no sensor to correct them, they spread out as the robot drives.
+
+### A glimpse of localisation
+
+```shell
+ros2 launch warehouse_lab localization.launch.py odom_noise:=0.1     # the robot patrols by itself
+ros2 param set /localizer_node correct false                         # switch the laser correction off
+```
+
+- **green path:** where the robot really is (only a simulator knows this);
+- **red path:** where the robot thinks it is from its **wheels alone** (dead reckoning). It drifts;
+- **blue path:** wheels **plus the laser** (the sensor model corrects the drift).
+
+Localisation will be covered in more depth later, in webinar-2.
+
+### FAQs (W1)
+
+- **Is ROS 2's publish/subscribe MQTT?** Same idea, different system. ROS 2 uses DDS: nodes find each other directly on the network, with no central broker in between.
+- **Can a topic carry anything?** Each topic has one fixed message type (e.g. `/scan` is always `sensor_msgs/LaserScan`). The type is the contract between publisher and subscriber: `ros2 interface show sensor_msgs/msg/LaserScan`.
+- **Gazebo vs RViz?** Different jobs. **Gazebo is a simulator**: with `sim:=gazebo` it replaces our light `simulator_node` and produces `/scan` and `/odom` with real physics. **RViz is a visualiser**: it only draws topics, in either case. The rest of the nodes don't change, because the topics are the same.
+- **`ros2 run` vs `ros2 launch`?** `ros2 run <package> <node>` starts one node. `ros2 launch <package> <file>.launch.py` starts several nodes with their parameters (see `launch/`).
+- **Where do I add an obstacle?** In `src/warehouse_description/config/warehouse.yaml` (not the URDF, which describes the robot). Rebuild, relaunch.
+- **How do I start my own node?** Subclass `rclpy.node.Node`, give it a name, create its subscriptions (with a callback) and publishers, then `rclpy.spin(node)`. Every node in `warehouse_lab/nodes/` has this shape.
 
 ## Run (W2)
 
@@ -65,36 +92,47 @@ ros2 topic echo /grid_size
 
 The model file is `~/.ros/warehouse_ml/grid_model.joblib` (parameter `model_path` of `grid_recommender_node`). If it doesn't exist, the node trains one from the shipped dataset on start-up.
 
+## Troubleshooting
+
+| Problem                                                     | Fix                                                                 |
+| ----------------------------------------------------------- | ------------------------------------------------------------------- |
+| `ros2: command not found`                                   | `source /opt/ros/jazzy/setup.bash`                                  |
+| `Package 'warehouse_lab' not found` / `No executable found` | build, then `source install/setup.bash` in this terminal            |
+| Build errors about Python modules                           | `conda deactivate`, then `rm -rf build install log` and build again |
+| My files disappeared                                        | keep them inside the `workspace` folder on the VM                   |
+| RViz shows nothing                                          | Fixed Frame must be `map` (top-left panel)                          |
+| Teleop does nothing                                         | the teleop terminal needs keyboard focus                            |
+
 ## What is where
 
 ```plaintext
 src/
 ├── warehouse_description/        the robot and the warehouse (data only)
-│   ├── urdf/warehouse_bot.urdf.xacro
-│   ├── config/warehouse.yaml     THE map: walls, shelves, dock (used by everything, including Gazebo)
+│   ├── urdf/warehouse_bot.urdf.xacro   the robot
+│   ├── config/warehouse.yaml     the map: walls, shelves, dock (used by everything, including Gazebo)
 │   └── config/gz_bridge.yaml     which Gazebo topics are mirrored into ROS
-└── warehouse_lab/
-    ├── warehouse_lab/models/     the ideas, without ROS (plain Python + numpy)
-    │   ├── world.py              WarehouseMap: the map m, and ray casting (what a beam should measure)
-    │   ├── lidar.py              SimulatedLidar: a few noisy beams
-    │   ├── sensor_model.py       SensorModel -> BeamModel: p(z | x, m)
-    │   ├── motion_model.py       MotionModel -> VelocityMotionModel, OdometryMotionModel: p(x_t | u_t, x_t-1)
-    │   └── localizer.py          candidate poses, scored by the sensor model; keep the most likely
-    ├── warehouse_lab/nodes/      the ROS side: each node wraps one idea
-    │   ├── simulator_node.py     the robot's world: /cmd_vel in; /ground_truth/odom, /odom, /scan out
-    │   ├── sensor_model_node.py  W1 part 1
-    │   ├── motion_model_node.py  W1 part 2a
-    │   ├── localizer_node.py     W1 part 2b
-    │   ├── patrol_node.py        drives the robot from code
-    │   └── robot_tf_node.py      puts the robot in RViz
-    ├── launch/                   one launch file per part
-    ├── rviz/warehouse.rviz
-    └── test/test_models.py       python3 -m pytest src/warehouse_lab/test
+├── warehouse_lab/                (W1)
+│   ├── warehouse_lab/models/     the ideas, without ROS (plain Python + numpy)
+│   │   ├── world.py              WarehouseMap: the map m, and ray casting (z_e)
+│   │   ├── lidar.py              SimulatedLidar: a few noisy beams (z_m)
+│   │   ├── sensor_model.py       SensorModel -> BeamModel: p(z | x, m)
+│   │   ├── motion_model.py       MotionModel -> VelocityMotionModel, OdometryMotionModel
+│   │   └── localizer.py          candidate poses, scored by the sensor model; keep the most likely
+│   ├── warehouse_lab/nodes/      the ROS side: each node wraps one idea
+│   │   ├── simulator_node.py     the world: /cmd_vel in; /ground_truth/odom, /odom, /scan out
+│   │   ├── sensor_model_node.py  part 1
+│   │   ├── motion_model_node.py  part 2
+│   │   ├── localizer_node.py     localisation
+│   │   ├── patrol_node.py        drives the robot from code
+│   │   └── robot_tf_node.py      puts the robot in RViz
+│   ├── launch/                   one launch file per part
+│   ├── rviz/warehouse.rviz       the RViz layout (File > Save Config overwrites it)
+│   └── test/test_models.py       python3 -m pytest src/warehouse_lab/test
 └── warehouse_ml/                 (W2)
-    ├── warehouse_ml/features.py  GridFeatures: what the model sees (beams, odometry, pose, nearest obstacle, scan fit)
-    ├── warehouse_ml/dataset.py   GridDatasetGenerator: rows from simulation, labelled with the smallest grid that works
-    ├── warehouse_ml/trainer.py   GridModelTrainer: decision tree; accuracy, confusion matrix, rules; saves the model file
-    ├── warehouse_ml/recommender.py  GridRecommender: loads the model file, recommends a grid size
+    ├── warehouse_ml/features.py  what the model sees (beams, odometry, pose, nearest obstacle, scan fit)
+    ├── warehouse_ml/dataset.py   rows from simulation, labelled with the smallest grid that works
+    ├── warehouse_ml/trainer.py   decision tree; accuracy, confusion matrix, rules; saves the model file
+    ├── warehouse_ml/recommender.py   loads the model file, recommends a grid size
     ├── warehouse_ml/nodes/grid_recommender_node.py   the model inside ROS: /scan + /odom + pose -> /grid_size
     ├── data/grid_dataset.csv     a ready-made dataset
     └── launch/ml_localization.launch.py
@@ -102,23 +140,25 @@ src/
 
 ## Topics
 
-| Topic | Type | From |
-| --- | --- | --- |
-| `/cmd_vel` | `geometry_msgs/Twist` | teleop, `patrol_node` |
-| `/ground_truth/odom` | `nav_msgs/Odometry` | simulator (true pose; only a simulator knows it) |
-| `/odom` | `nav_msgs/Odometry` | simulator (wheel odometry; drifts when `odom_noise` > 0) |
-| `/scan` | `sensor_msgs/LaserScan` | simulator (`num_beams`, `fov_deg`, `range_noise`) |
-| `/map`, `/map/obstacles` | `OccupancyGrid`, `MarkerArray` | simulator (latched) |
-| `/sensor_model/expected_scan`, `/sensor_model/markers` | `LaserScan`, `MarkerArray` | `sensor_model_node` |
-| `/motion_model/particles`, `/motion_model/path` | `PoseArray`, `Path` | `motion_model_node` |
-| `/localizer/pose`, `/localizer/path/*`, `/localizer/markers` | `PoseStamped`, `Path`, `MarkerArray` | `localizer_node` |
-| `/grid_size` | `std_msgs/Int32` | `grid_recommender_node` (W2) |
+| Topic                                                        | Type                                 | From                                                     |
+| ------------------------------------------------------------ | ------------------------------------ | -------------------------------------------------------- |
+| `/cmd_vel`                                                   | `geometry_msgs/Twist`                | teleop, `patrol_node`                                    |
+| `/ground_truth/odom`                                         | `nav_msgs/Odometry`                  | simulator (true pose; only a simulator knows it)         |
+| `/odom`                                                      | `nav_msgs/Odometry`                  | simulator (wheel odometry; drifts when `odom_noise` > 0) |
+| `/scan`                                                      | `sensor_msgs/LaserScan`              | simulator (`num_beams`, `fov_deg`, `range_noise`)        |
+| `/map`, `/map/obstacles`                                     | `OccupancyGrid`, `MarkerArray`       | simulator (latched)                                      |
+| `/sensor_model/expected_scan`, `/sensor_model/markers`       | `LaserScan`, `MarkerArray`           | `sensor_model_node`                                      |
+| `/motion_model/particles`, `/motion_model/path`              | `PoseArray`, `Path`                  | `motion_model_node`                                      |
+| `/localizer/pose`, `/localizer/path/*`, `/localizer/markers` | `PoseStamped`, `Path`, `MarkerArray` | `localizer_node`                                         |
+| `/grid_size`                                                 | `std_msgs/Int32`                     | `grid_recommender_node` (W2)                             |
 
 ## How to ...
 
-- **Add an obstacle:** add a box to `src/warehouse_description/config/warehouse.yaml`, rebuild, relaunch. RViz, the simulator, the models and Gazebo all read this one file.
+- **Change the robot:** edit `src/warehouse_description/urdf/warehouse_bot.urdf.xacro` (e.g. `body_h`), rebuild, and check it with `ros2 launch warehouse_description display.launch.py`.
+- **Change the simulation rates:** parameters `rate_hz` (motion, 20 Hz) and `scan_rate_hz` (laser, 5 Hz) of `simulator_node`, read at start-up.
+- **Show a new topic in RViz:** publish it with a `header.frame_id` (e.g. `map`), then in RViz: Add → By topic.
 - **Use another sensor model:** subclass `SensorModel` (implement `beam_probabilities`), and use it in the node.
 - **Use another motion model:** subclass `MotionModel` (implement `predict` and `sample`).
 - **Drive from code:** see `patrol_node.py`. It publishes `geometry_msgs/Twist` on `/cmd_vel`.
 - **Use another ML model:** change `GridModelTrainer` (any scikit-learn classifier), retrain; the node only needs the model file.
-- **Record data from ROS:** `ros2 bag record /scan /odom /localizer/pose /ground_truth/odom`, replay with `ros2 bag play`.
+- **Record data:** `ros2 bag record /scan /odom /ground_truth/odom`, replay with `ros2 bag play <folder>`.
