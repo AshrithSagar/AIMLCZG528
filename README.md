@@ -7,6 +7,7 @@ AI and ML for Robotics
 1. On the virtual lab machine, run the following from the home directory:
 
    ```shell
+   cd ~/workspace
    git clone https://github.com/AshrithSagar/AIMLCZG528
    ```
 
@@ -21,7 +22,7 @@ AI and ML for Robotics
 3. Activate
 
    ```shell
-   cd ~/AIMLCZG528
+   cd ~/workspace/AIMLCZG528
    uv venv --system-site-packages
    source .venv/bin/activate
    ```

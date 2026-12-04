@@ -7,6 +7,14 @@ A small warehouse robot demo:
 
 Most of it runs on a CPU. Gazebo is optional (`sim:=gazebo`).
 
+**Start here:**
+
+- New to the lab? [Getting started](#getting-started) has the four setup steps.
+- Something not working? Check [Troubleshooting](#troubleshooting) first.
+- Questions from the webinar are answered in the [FAQs](#faqs-w1).
+
+Contents: [Getting started](#getting-started) · [Run (W1)](#run-webinar-1) · [FAQs](#faqs-w1) · [Run (W2)](#run-w2) · [Troubleshooting](#troubleshooting) · [What is where](#what-is-where) · [Topics](#topics) · [How to ...](#how-to-)
+
 ## Getting started
 
 ### On the BITS virtual lab
