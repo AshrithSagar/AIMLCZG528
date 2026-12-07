@@ -25,6 +25,7 @@ setup(
         "console_scripts": [
             f"generate_grid_dataset = {package_name}.dataset:GenerateDatasetApp.main",
             f"train_grid_model = {package_name}.trainer:TrainModelApp.main",
+            f"compare_grid_localization = {package_name}.comparison:CompareApp.main",
             f"grid_recommender_node = {package_name}.nodes.grid_recommender_node:GridRecommenderNode.main",
         ],
     },

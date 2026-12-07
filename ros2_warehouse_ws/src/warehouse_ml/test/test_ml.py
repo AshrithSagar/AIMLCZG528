@@ -5,6 +5,7 @@ from pathlib import Path
 import numpy as np
 
 from warehouse_lab.models import BeamModel, GridCandidates, LidarConfig, Pose2D, SimulatedLidar, WarehouseMap
+from warehouse_ml.comparison import ClosedLoopDrive, DriveSettings, FixedGridSize, LearnedGridSize
 from warehouse_ml.dataset import GridDatasetFile, GridDatasetGenerator
 from warehouse_ml.features import GridFeatures
 from warehouse_ml.recommender import GridRecommender
@@ -41,3 +42,14 @@ def test_shipped_dataset_trains_a_useful_model(tmp_path):
     assert report.test_accuracy > 0.75
     trainer.save(tmp_path / "m.joblib")
     assert GridRecommender(tmp_path / "m.joblib").recommend(x[0]) in (3, 5, 7)
+
+
+def test_ml_grid_is_cheaper_than_7x7_and_better_than_3x3(tmp_path):
+    trainer = GridModelTrainer()
+    trainer.train(*GridDatasetFile.load(SRC / "warehouse_ml" / "data" / "grid_dataset.csv"))
+    trainer.save(tmp_path / "m.joblib")
+    drive = ClosedLoopDrive(WORLD, DriveSettings())
+    small, large = drive.run(FixedGridSize(3), seed=0), drive.run(FixedGridSize(7), seed=0)
+    ml = drive.run(LearnedGridSize(GridRecommender(tmp_path / "m.joblib"), GridFeatures(BeamModel(WORLD))), seed=0)
+    assert ml.candidates < 0.5 * large.candidates
+    assert np.mean(ml.errors) < np.mean(small.errors)

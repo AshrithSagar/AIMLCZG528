@@ -25,17 +25,16 @@ from std_msgs.msg import Int32
 from warehouse_lab.models import Angle, BeamModel, Pose2D
 from warehouse_lab.nodes.ros_tools import QoS, Convert, WarehouseNode
 
-from ..dataset import GridDatasetFile
 from ..features import GridFeatures
 from ..recommender import GridRecommender
-from ..trainer import GridModelTrainer, TrainModelApp
+from ..trainer import GridModelFile
 
 
 class GridRecommenderNode(WarehouseNode):
     def __init__(self) -> None:
         super().__init__("grid_recommender_node")
         self.recommender = GridRecommender(
-            self._model_file(Path(self.param("model_path", str(TrainModelApp.DEFAULT_MODEL))))
+            self._model_file(Path(self.param("model_path", str(GridModelFile.DEFAULT))))
         )
         self.features = GridFeatures(BeamModel(self.world))
         self.estimate: Pose2D | None = None
@@ -51,9 +50,7 @@ class GridRecommenderNode(WarehouseNode):
     def _model_file(self, path: Path) -> Path:
         if not path.exists():
             self.get_logger().info(f"No model at {path} yet: training one from the shipped dataset ...")
-            trainer = GridModelTrainer()
-            self.get_logger().info("\n" + str(trainer.train(*GridDatasetFile.load(TrainModelApp.default_dataset()))))
-            trainer.save(path)
+            self.get_logger().info("\n" + str(GridModelFile.ensure(path)))
         self.get_logger().info(f"Using the model in {path}")
         return path
 

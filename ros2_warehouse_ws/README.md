@@ -90,6 +90,7 @@ Localisation will be covered in more depth later, in webinar-2.
 ros2 run warehouse_ml generate_grid_dataset --rows 3000 --out grid_dataset.csv   # optional: a dataset ships in data/
 ros2 run warehouse_ml train_grid_model                                # accuracy, confusion matrix, the rules it learnt
 ros2 run warehouse_ml train_grid_model --data grid_dataset.csv        # train on your own dataset
+ros2 run warehouse_ml compare_grid_localization                       # with vs without ML, one table, ~10 s, no RViz
 
 # The model in ROS: odometry slips now and then; compare
 ros2 launch warehouse_ml ml_localization.launch.py grid:=3     # always 3x3 (27 candidates): slow to recover
@@ -97,6 +98,17 @@ ros2 launch warehouse_ml ml_localization.launch.py grid:=7     # always 7x7 (147
 ros2 launch warehouse_ml ml_localization.launch.py             # grid:=ml, the model picks 3x3 / 5x5 / 7x7 per scan
 ros2 topic echo /grid_size
 ```
+
+`compare_grid_localization` drives the same patrol (with the same slips) three times, fixed 3x3, fixed 7x7 and ML, and prints:
+
+```plaintext
+grid size          candidates/scan  ms/scan  mean error  time > 15 cm  sizes used
+fixed 3x3                       27      0.7     0.095 m           14%  3x3 100%
+fixed 7x7                      147      4.5     0.067 m            5%  7x7 100%
+ML (3x3/5x5/7x7)                31      1.3     0.074 m            7%  3x3 95%, 5x5 2%, 7x7 3%
+```
+
+With ML: about the accuracy of 7x7, at about the cost of 3x3. Try `--slip-size 0.8` or `--laps 2 --seeds 3`.
 
 The model file is `~/.ros/warehouse_ml/grid_model.joblib` (parameter `model_path` of `grid_recommender_node`). If it doesn't exist, the node trains one from the shipped dataset on start-up.
 
@@ -125,7 +137,8 @@ src/
 │   │   ├── lidar.py              SimulatedLidar: a few noisy beams (z_m)
 │   │   ├── sensor_model.py       SensorModel -> BeamModel: p(z | x, m)
 │   │   ├── motion_model.py       MotionModel -> VelocityMotionModel, OdometryMotionModel
-│   │   └── localizer.py          candidate poses, scored by the sensor model; keep the most likely
+│   │   ├── localizer.py          candidate poses, scored by the sensor model; keep the most likely
+│   │   └── route.py              the patrol route (used by patrol_node and the W2 comparison)
 │   ├── warehouse_lab/nodes/      the ROS side: each node wraps one idea
 │   │   ├── simulator_node.py     the world: /cmd_vel in; /ground_truth/odom, /odom, /scan out
 │   │   ├── sensor_model_node.py  part 1
@@ -141,6 +154,7 @@ src/
     ├── warehouse_ml/dataset.py   rows from simulation, labelled with the smallest grid that works
     ├── warehouse_ml/trainer.py   decision tree; accuracy, confusion matrix, rules; saves the model file
     ├── warehouse_ml/recommender.py   loads the model file, recommends a grid size
+    ├── warehouse_ml/comparison.py    with vs without ML, side by side, without ROS (compare_grid_localization)
     ├── warehouse_ml/nodes/grid_recommender_node.py   the model inside ROS: /scan + /odom + pose -> /grid_size
     ├── data/grid_dataset.csv     a ready-made dataset
     └── launch/ml_localization.launch.py

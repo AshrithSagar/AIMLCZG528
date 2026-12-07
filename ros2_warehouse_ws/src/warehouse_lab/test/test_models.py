@@ -12,8 +12,10 @@ from warehouse_lab.models import (
     LidarConfig,
     OdometryMotionModel,
     OdometryReading,
+    PatrolRoute,
     Pose2D,
     RandomCandidates,
+    RouteFollower,
     SimulatedLidar,
     VelocityCommand,
     VelocityMotionModel,
@@ -85,3 +87,10 @@ def test_localizer_picks_the_true_pose_among_candidates(world):
 def test_random_candidates_keep_the_centre_first():
     cands = RandomCandidates(count=3).generate(Pose2D(1, 2, 0), np.random.default_rng(0))
     assert len(cands) == 3 and cands[0] == Pose2D(1, 2, 0)
+
+
+def test_route_follower_drives_one_lap_back_to_the_start():
+    pose, follower, model = Pose2D(1.5, 1.2, 0.0), RouteFollower(PatrolRoute.laps(1)), VelocityMotionModel()
+    while not follower.finished:
+        pose = model.predict(pose, follower.command(0.05))
+    assert pose.distance_to(Pose2D(1.5, 1.2, 0.0)) < 0.15 and pose.heading_error_to(Pose2D(1.5, 1.2, 0.0)) < 0.1

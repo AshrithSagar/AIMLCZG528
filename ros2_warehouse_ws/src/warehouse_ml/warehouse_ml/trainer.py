@@ -67,14 +67,38 @@ class GridModelTrainer:
         joblib.dump({"model": self.model, "features": GridFeatures.names(), "sizes": GridChoice().sizes}, path)
 
 
+class GridModelFile:
+    """Where the model file lives, and making sure there is one (trained from a dataset if missing)."""
+
+    DEFAULT = Path.home() / ".ros" / "warehouse_ml" / "grid_model.joblib"
+
+    @staticmethod
+    def shipped_dataset() -> Path:
+        """The dataset that ships with the package (data/grid_dataset.csv)."""
+        try:
+            from ament_index_python.packages import get_package_share_directory
+
+            return Path(get_package_share_directory("warehouse_ml")) / "data" / "grid_dataset.csv"
+        except (ImportError, LookupError):  # not built / not sourced: use the source tree
+            return Path(__file__).resolve().parents[1] / "data" / "grid_dataset.csv"
+
+    @classmethod
+    def ensure(cls, path: Path, dataset: Path | None = None) -> TrainingReport | None:
+        """Train and save a model at `path` if there is none yet; returns the report if it trained one."""
+        if path.exists():
+            return None
+        trainer = GridModelTrainer()
+        report = trainer.train(*GridDatasetFile.load(dataset or cls.shipped_dataset()))
+        trainer.save(path)
+        return report
+
+
 class TrainModelApp:
-    DEFAULT_MODEL = Path.home() / ".ros" / "warehouse_ml" / "grid_model.joblib"
+    DEFAULT_MODEL = GridModelFile.DEFAULT
 
     @staticmethod
     def default_dataset() -> Path:
-        from ament_index_python.packages import get_package_share_directory
-
-        return Path(get_package_share_directory("warehouse_ml")) / "data" / "grid_dataset.csv"
+        return GridModelFile.shipped_dataset()
 
     @classmethod
     def main(cls) -> None:
