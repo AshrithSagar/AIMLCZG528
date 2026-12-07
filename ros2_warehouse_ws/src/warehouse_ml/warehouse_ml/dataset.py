@@ -40,7 +40,7 @@ from .features import GridFeatures
 class GridChoice:
     """The grid sizes the model can recommend (the classes), and what counts as "found"."""
 
-    sizes: tuple[int, ...] = (3, 5, 7)
+    sizes: tuple[int, ...] = (3, 15, 30)
     spacing: float = 0.10  # m, between grid points
     found_within: float = 0.10  # m: "found" = the best candidate is this close to the truth (one grid step)
 

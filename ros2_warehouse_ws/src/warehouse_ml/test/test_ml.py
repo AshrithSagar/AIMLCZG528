@@ -41,7 +41,7 @@ def test_shipped_dataset_trains_a_useful_model(tmp_path):
     report = trainer.train(x, y)
     assert report.test_accuracy > 0.75
     trainer.save(tmp_path / "m.joblib")
-    assert GridRecommender(tmp_path / "m.joblib").recommend(x[0]) in (3, 5, 7)
+    assert GridRecommender(tmp_path / "m.joblib").recommend(x[0]) in (3, 15, 30)
 
 
 def test_ml_grid_is_cheaper_than_7x7_and_better_than_3x3(tmp_path):
