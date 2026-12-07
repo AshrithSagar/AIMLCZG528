@@ -21,6 +21,21 @@ from ..models import Pose2D, Scan, WarehouseMap
 RGBA = tuple[float, float, float, float]
 
 
+class Heatmap:
+    """A colour for a value in [0, 1]: dark purple (unlikely) -> red -> yellow (likely)."""
+
+    STOPS: tuple[tuple[float, float, float], ...] = ((0.15, 0.05, 0.35), (0.85, 0.20, 0.25), (1.0, 0.95, 0.25))
+
+    @classmethod
+    def rgba(cls, value: float, alpha: float = 0.85) -> RGBA:
+        # sqrt: the probabilities are very peaked; this keeps the "fairly likely" cells visible too
+        t = math.sqrt(min(max(value, 0.0), 1.0)) * (len(cls.STOPS) - 1)
+        i = min(int(t), len(cls.STOPS) - 2)
+        lo, hi, f = cls.STOPS[i], cls.STOPS[i + 1], t - i
+        r, g, b = (a + (b_ - a) * f for a, b_ in zip(lo, hi, strict=True))
+        return (r, g, b, alpha)
+
+
 class QoS:
     @staticmethod
     def latched() -> QoSProfile:

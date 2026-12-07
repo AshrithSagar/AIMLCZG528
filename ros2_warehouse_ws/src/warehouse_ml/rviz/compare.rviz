@@ -1,0 +1,114 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+  - Class: rviz_common/Views
+    Name: Views
+Visualization Manager:
+  Class: ""
+  Displays:
+    - Class: rviz_default_plugins/Grid
+      Name: Grid
+      Enabled: true
+      Cell Size: 0.5
+      Plane Cell Count: 20
+      Offset:
+        X: 5
+        Y: 4
+        Z: 0
+      Color: 160; 160; 164
+    - Class: rviz_default_plugins/Map
+      Name: Map
+      Enabled: true
+      Topic:
+        Value: /map
+        Durability Policy: Transient Local
+      Color Scheme: map
+      Alpha: 0.5
+    - Class: rviz_default_plugins/MarkerArray
+      Name: Shelves and walls
+      Enabled: true
+      Topic:
+        Value: /map/obstacles
+        Durability Policy: Transient Local
+    - Class: rviz_default_plugins/RobotModel
+      Name: RobotModel
+      Enabled: true
+      Description Source: Topic
+      Description Topic:
+        Value: /robot_description
+        Durability Policy: Transient Local
+    - Class: rviz_default_plugins/LaserScan
+      Name: Scan z_m (/scan)
+      Enabled: true
+      Topic:
+        Value: /scan
+        Reliability Policy: Best Effort
+      Style: Flat Squares
+      Size (m): 0.12
+      Color Transformer: FlatColor
+      Color: 255; 190; 60
+    - Class: rviz_default_plugins/Path
+      Name: Truth (green)
+      Enabled: true
+      Topic:
+        Value: /ml/localizer/path/truth
+      Color: 0; 220; 0
+      Line Style: Billboards
+      Line Width: 0.04
+    - Class: rviz_default_plugins/Path
+      Name: Without ML (red)
+      Enabled: true
+      Topic:
+        Value: /fixed/localizer/path/estimate
+      Color: 255; 60; 60
+      Line Style: Billboards
+      Line Width: 0.04
+    - Class: rviz_default_plugins/Path
+      Name: With ML (blue)
+      Enabled: true
+      Topic:
+        Value: /ml/localizer/path/estimate
+      Color: 80; 160; 255
+      Line Style: Billboards
+      Line Width: 0.04
+    - Class: rviz_default_plugins/Path
+      Name: Dead reckoning (wheels only)
+      Enabled: false
+      Topic:
+        Value: /ml/localizer/path/dead_reckoning
+      Color: 200; 200; 200
+      Line Style: Billboards
+      Line Width: 0.04
+    - Class: rviz_default_plugins/MarkerArray
+      Name: Without ML (error text)
+      Enabled: true
+      Topic:
+        Value: /fixed/localizer/markers
+    - Class: rviz_default_plugins/MarkerArray
+      Name: With ML (grid cells + error text)
+      Enabled: true
+      Topic:
+        Value: /ml/localizer/markers
+  Enabled: true
+  Global Options:
+    Fixed Frame: map
+    Background Color: 48; 48; 48
+    Frame Rate: 30
+  Tools:
+    - Class: rviz_default_plugins/Interact
+    - Class: rviz_default_plugins/MoveCamera
+    - Class: rviz_default_plugins/Select
+    - Class: rviz_default_plugins/Measure
+    - Class: rviz_default_plugins/SetInitialPose
+      Topic:
+        Value: /initialpose
+    - Class: rviz_default_plugins/SetGoal
+      Topic:
+        Value: /goal_pose
+  Views:
+    Current:
+      Class: rviz_default_plugins/TopDownOrtho
+      Name: Current View
+      Scale: 70
+      X: 5
+      Y: 4

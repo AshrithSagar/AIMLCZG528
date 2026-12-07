@@ -29,10 +29,11 @@ from .models import WarehouseMap
 class WarehouseLaunch:
     PKG, DESC = "warehouse_lab", "warehouse_description"
 
-    def __init__(self, sim_params: dict[str, Any] | None = None) -> None:
+    def __init__(self, sim_params: dict[str, Any] | None = None, rviz_config: Path | None = None) -> None:
         self.desc_share = Path(get_package_share_directory(self.DESC))
         self.lab_share = Path(get_package_share_directory(self.PKG))
         self.sim_params = sim_params or {}
+        self.rviz_config = rviz_config or self.lab_share / "rviz" / "warehouse.rviz"
 
     def build(
         self, nodes: list[tuple[str, dict[str, Any]]], args: list[DeclareLaunchArgument] | None = None
@@ -70,7 +71,7 @@ class WarehouseLaunch:
                 executable="rviz2",
                 output="log",
                 parameters=[{"use_sim_time": gazebo}],
-                arguments=["-d", str(self.lab_share / "rviz" / "warehouse.rviz")],
+                arguments=["-d", str(self.rviz_config)],
                 condition=IfCondition(LaunchConfiguration("rviz")),
             ),
         ]

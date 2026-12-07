@@ -12,17 +12,23 @@ It keeps two estimates of the robot's pose, both starting at the start pose:
 It never looks at the true pose; /ground_truth/odom is only drawn for comparison.
 
   sub  /cmd_vel or /odom, /scan, /ground_truth/odom (display only)
-  pub  /localizer/pose                    geometry_msgs/PoseStamped
-       /localizer/path/{truth,dead_reckoning,estimate}   nav_msgs/Path
-       /localizer/markers                 MarkerArray   candidates with their probabilities, errors as text
-  srv  /localizer/reset                   std_srvs/Trigger   restart both estimates at the true pose
+  pub  localizer/pose                     geometry_msgs/PoseStamped
+       localizer/path/{truth,dead_reckoning,estimate}    nav_msgs/Path
+       localizer/markers                  MarkerArray   candidates with their probabilities, errors as text
+  srv  localizer/reset                    std_srvs/Trigger   restart both estimates at the true pose
+
+Its own topics are relative: with no namespace they are /localizer/..., and two localizers can run side by side
+in namespaces, e.g. /fixed/localizer/... and /ml/localizer/... (warehouse_ml compare_localization.launch.py).
 
   ros2 param set /localizer_node correct false      switch the sensor correction off (dead reckoning only)
   ros2 param set /localizer_node num_candidates 9   more hypotheses
 
 W2: candidates := grid uses a size x size grid of candidates instead of random ones, of size `grid_size`.
-With wait_for_grid_size := true, each scan waits for a size on /grid_size (std_msgs/Int32, from the ML
-recommender) before correcting:   /scan -> grid_recommender_node -> /grid_size -> localizer_node.
+In RViz, each grid cell is coloured by how likely the robot is to be there (dark: unlikely, yellow: likely).
+With wait_for_grid_size := true, each scan waits for a size on grid_size (std_msgs/Int32, from the ML
+recommender) before correcting:   /scan -> grid_recommender_node -> grid_size -> localizer_node.
+`label` (e.g. "with ML") is written in front of the error text, `text_offset` moves that text (m).
+`show_grid := false` hides the cells (when two localizers share one RViz).
 """
 
 from __future__ import annotations
@@ -50,12 +56,13 @@ from ..models import (
     VelocityCommand,
 )
 from .motion_input import MotionInput
-from .ros_tools import QoS, Convert, MarkerMaker, PathTrail, WarehouseNode
+from .ros_tools import QoS, Convert, Heatmap, MarkerMaker, PathTrail, WarehouseNode
 
 GREEN, YELLOW, WHITE = (0.2, 0.9, 0.3, 1.0), (1.0, 0.85, 0.2, 0.8), (1.0, 1.0, 1.0, 1.0)
 
 
 class LocalizerNode(WarehouseNode):
+    CELLS_Z = 0.6  # m, height of the grid cells in RViz
     def __init__(self) -> None:
         super().__init__("localizer_node")
         self.rng = np.random.default_rng(self.param("seed", 0))
@@ -67,16 +74,17 @@ class LocalizerNode(WarehouseNode):
         self.input = MotionInput.create(self, kind, self._on_control, noise_scale=0.0)
         self.create_subscription(LaserScan, "/scan", self._on_scan, QoS.sensor())
         self.create_subscription(Odometry, "/ground_truth/odom", self._on_truth, 10)
-        self.create_subscription(Int32, "/grid_size", self._on_grid_size, 10)
+        self.create_subscription(Int32, "grid_size", self._on_grid_size, 10)
         self.grid_size_from_topic: int | None = None
         self.waiting_scan: LaserScan | None = None
-        self.pose_pub = self.create_publisher(PoseStamped, "/localizer/pose", 10)
+        self.scans_corrected, self.candidates_scored = 0, 0  # for "candidates per scan" in RViz
+        self.pose_pub = self.create_publisher(PoseStamped, "localizer/pose", 10)
         self.path_pubs = {
-            name: self.create_publisher(PathMsg, f"/localizer/path/{name}", 10)
+            name: self.create_publisher(PathMsg, f"localizer/path/{name}", 10)
             for name in ("truth", "dead_reckoning", "estimate")
         }
-        self.marker_pub = self.create_publisher(MarkerArray, "/localizer/markers", 10)
-        self.create_service(Trigger, "/localizer/reset", self._on_reset)
+        self.marker_pub = self.create_publisher(MarkerArray, "localizer/markers", 10)
+        self.create_service(Trigger, "localizer/reset", self._on_reset)
         self.get_logger().info(
             f"Localizer: {kind} motion model + beam model, {self.param('candidates', 'random')} candidates"
         )
@@ -136,6 +144,8 @@ class LocalizerNode(WarehouseNode):
         localizer = self._localizer()
         self.hypotheses = localizer.evaluate(Convert.scan(msg), self._candidates().generate(self.estimate, self.rng))
         self.estimate = localizer.best(self.hypotheses).pose
+        self.scans_corrected += 1
+        self.candidates_scored += len(self.hypotheses)
         self._publish()
 
     # ----- output -----------------------------------------------------------------------
@@ -152,17 +162,19 @@ class LocalizerNode(WarehouseNode):
     def _markers(self, stamp) -> MarkerArray:
         mk = MarkerMaker(self.MAP_FRAME, stamp)
         err_dr, err_est = self.truth.distance_to(self.dead_reckoning), self.truth.distance_to(self.estimate)
+        label = self.param("label", "")
+        text = (
+            f"{label}: error {err_est:.2f} m{self._grid_label()}"
+            if label
+            else f"error: dead reckoning {err_dr:.2f} m | with sensor {err_est:.2f} m{self._grid_label()}"
+        )
         markers: list[Marker] = [
             mk.delete_all(),
-            mk.text(
-                "errors",
-                0,
-                (self.truth.x, self.truth.y - 0.7),
-                f"error: dead reckoning {err_dr:.2f} m | with sensor {err_est:.2f} m{self._grid_label()}",
-                size=0.2,
-            ),
+            mk.text("errors", 0, (self.truth.x, self.truth.y + self.param("text_offset", -0.7)), text, size=0.2),
         ]
-        if self.hypotheses:
+        if self.hypotheses and self.param("candidates", "random") == "grid":
+            markers += self._grid_cells(mk) if self.param("show_grid", True) else []
+        elif self.hypotheses:
             best = BestPoseLocalizer.best(self.hypotheses)
             for i, h in enumerate(self.hypotheses):
                 colour = GREEN if h is best else YELLOW
@@ -183,8 +195,26 @@ class LocalizerNode(WarehouseNode):
                     )
         return MarkerArray(markers=markers)
 
+    def _grid_cells(self, mk: MarkerMaker) -> list[Marker]:
+        """The grid as coloured cells: p(robot in this cell), summed over the cell's headings. Best pose: green arrow."""
+        cells: dict[tuple[float, float], float] = {}
+        for h in self.hypotheses:
+            key = (round(h.pose.x, 3), round(h.pose.y, 3))
+            cells[key] = cells.get(key, 0.0) + h.probability
+        top, side = max(cells.values()), 0.9 * self.param("grid_spacing", 0.10)
+        markers = [
+            mk.box("grid_cells", i, x, y, side, side, 0.02, Heatmap.rgba(p / top, alpha=0.7))
+            for i, ((x, y), p) in enumerate(cells.items())
+        ]
+        for m in markers:  # above the robot, so the top-down view shows them; see-through so the robot shows too
+            m.pose.position.z = self.CELLS_Z
+        best = mk.arrow("candidates", 0, BestPoseLocalizer.best(self.hypotheses).pose, GREEN, 0.35)
+        best.pose.position.z = self.CELLS_Z + 0.05
+        return [*markers, best]
+
     def _grid_label(self) -> str:
         if self.param("candidates", "random") != "grid":
             return ""
         source = "ML" if self.grid_size_from_topic else "fixed"
-        return f"\ngrid {self.grid_size}x{self.grid_size} ({source})"
+        per_scan = self.candidates_scored / max(self.scans_corrected, 1)
+        return f"\ngrid {self.grid_size}x{self.grid_size} ({source}), {per_scan:.0f} candidates/scan on average"

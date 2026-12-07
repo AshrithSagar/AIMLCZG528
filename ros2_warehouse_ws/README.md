@@ -97,7 +97,13 @@ ros2 launch warehouse_ml ml_localization.launch.py grid:=3     # always 3x3 (27 
 ros2 launch warehouse_ml ml_localization.launch.py grid:=7     # always 7x7 (147 candidates): recovers, 5x the work
 ros2 launch warehouse_ml ml_localization.launch.py             # grid:=ml, the model picks 3x3 / 5x5 / 7x7 per scan
 ros2 topic echo /grid_size
+
+# Without and with ML side by side: one robot, the same slips
+ros2 launch warehouse_ml compare_localization.launch.py             # fixed 3x3 (red) vs ML (blue); green = truth
+ros2 launch warehouse_ml compare_localization.launch.py fixed:=7    # fixed 7x7 vs ML
 ```
+
+In RViz, the grid cells are coloured by how likely the robot is to be there: dark purple unlikely, yellow likely; the green arrow is the best pose. The text under the robot shows each localiser's error, its grid size and the candidates it checks per scan on average.
 
 `compare_grid_localization` drives the same patrol (with the same slips) three times, fixed 3x3, fixed 7x7 and ML, and prints:
 
@@ -156,8 +162,11 @@ src/
     ├── warehouse_ml/recommender.py   loads the model file, recommends a grid size
     ├── warehouse_ml/comparison.py    with vs without ML, side by side, without ROS (compare_grid_localization)
     ├── warehouse_ml/nodes/grid_recommender_node.py   the model inside ROS: /scan + /odom + pose -> /grid_size
+    ├── warehouse_ml/launch_tools.py  what the W2 launch files share (slipping simulator, the nodes)
     ├── data/grid_dataset.csv     a ready-made dataset
-    └── launch/ml_localization.launch.py
+    ├── launch/ml_localization.launch.py       one localiser: grid:=3 | 5 | 7 | ml
+    ├── launch/compare_localization.launch.py  fixed grid and ML side by side (namespaces /fixed, /ml)
+    └── rviz/compare.rviz         the RViz layout for the side-by-side launch
 ```
 
 ## Topics
@@ -173,6 +182,7 @@ src/
 | `/motion_model/particles`, `/motion_model/path`              | `PoseArray`, `Path`                  | `motion_model_node`                                      |
 | `/localizer/pose`, `/localizer/path/*`, `/localizer/markers` | `PoseStamped`, `Path`, `MarkerArray` | `localizer_node`                                         |
 | `/grid_size`                                                 | `std_msgs/Int32`                     | `grid_recommender_node` (W2)                             |
+| `/fixed/localizer/*`, `/ml/localizer/*`, `/ml/grid_size`     | as above                             | `compare_localization.launch.py` (W2)                    |
 
 ## How to ...
 

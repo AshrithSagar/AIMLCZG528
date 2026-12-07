@@ -6,8 +6,10 @@ and publishes it. The localizer (with candidates := grid) uses that size for its
 
   sub  /scan                 sensor_msgs/LaserScan
        /odom                 nav_msgs/Odometry          how far / how much the robot moved since the last scan
-       /localizer/pose       geometry_msgs/PoseStamped  the current estimate
-  pub  /grid_size            std_msgs/Int32             3, 5 or 7
+       localizer/pose        geometry_msgs/PoseStamped  the current estimate
+  pub  grid_size             std_msgs/Int32             3, 5 or 7
+
+  localizer/pose and grid_size are relative, so it pairs with the localizer in the same namespace.
 
   param model_path           the model file from train_grid_model. If it doesn't exist yet,
                              the node trains one from the dataset shipped with the package, and saves it there.
@@ -44,8 +46,8 @@ class GridRecommenderNode(WarehouseNode):
 
         self.create_subscription(LaserScan, "/scan", self._on_scan, QoS.sensor())
         self.create_subscription(Odometry, "/odom", self._on_odom, 10)
-        self.create_subscription(PoseStamped, "/localizer/pose", self._on_pose, 10)
-        self.size_pub = self.create_publisher(Int32, "/grid_size", 10)
+        self.create_subscription(PoseStamped, "localizer/pose", self._on_pose, 10)
+        self.size_pub = self.create_publisher(Int32, "grid_size", 10)
 
     def _model_file(self, path: Path) -> Path:
         if not path.exists():
