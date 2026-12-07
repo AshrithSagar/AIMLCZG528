@@ -27,6 +27,11 @@ class SlipSimulation:
         DeclareLaunchArgument("odom_noise", default_value="0.1"),
         DeclareLaunchArgument("slip_rate", default_value="0.3"),
         DeclareLaunchArgument("slip_size", default_value="0.5"),
+        DeclareLaunchArgument(
+            "model_path",
+            default_value="",
+            description="model file from train_grid_model (empty: ~/.ros/warehouse_ml/grid_model.joblib)",
+        ),
     )
 
     @staticmethod
@@ -77,13 +82,17 @@ class W2Nodes:
         )
 
     @staticmethod
-    def recommender(sim_time: bool, namespace: str | None = None) -> Node:
+    def recommender(sim_time: bool, model_path: str = "", namespace: str | None = None) -> Node:
+        """`model_path` empty: the node's default model file."""
+        params: dict[str, Any] = {"use_sim_time": sim_time}
+        if model_path:
+            params["model_path"] = model_path
         return Node(
             package="warehouse_ml",
             executable="grid_recommender_node",
             namespace=namespace,
             output="screen",
-            parameters=[{"use_sim_time": sim_time}],
+            parameters=[params],
         )
 
     @staticmethod
@@ -103,3 +112,8 @@ class W2Nodes:
     def int_arg(context: LaunchContext, name: str) -> int:
         """A launch argument's value as an int."""
         return int(LaunchConfiguration(name).perform(context))
+
+    @staticmethod
+    def str_arg(context: LaunchContext, name: str) -> str:
+        """A launch argument's value as text."""
+        return LaunchConfiguration(name).perform(context)

@@ -101,6 +101,7 @@ ros2 topic echo /grid_size
 # Without and with ML side by side: one robot, the same slips
 ros2 launch warehouse_ml compare_localization.launch.py             # fixed 3x3 (red) vs ML (blue); green = truth
 ros2 launch warehouse_ml compare_localization.launch.py fixed:=7    # fixed 7x7 vs ML
+ros2 launch warehouse_ml compare_localization.launch.py model_path:=$HOME/grid_model.joblib   # a model you trained with --out
 ```
 
 In RViz, the grid cells are coloured by how likely the robot is to be there: dark purple unlikely, yellow likely; the green arrow is the best pose. The text under the robot shows each localiser's error, its grid size and the candidates it checks per scan on average.

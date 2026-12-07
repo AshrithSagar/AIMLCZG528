@@ -36,7 +36,7 @@ class GridRecommenderNode(WarehouseNode):
     def __init__(self) -> None:
         super().__init__("grid_recommender_node")
         self.recommender = GridRecommender(
-            self._model_file(Path(self.param("model_path", str(GridModelFile.DEFAULT))))
+            self._model_file(Path(self.param("model_path", str(GridModelFile.DEFAULT))).expanduser())
         )
         self.features = GridFeatures(BeamModel(self.world))
         self.estimate: Pose2D | None = None

@@ -3,6 +3,7 @@ W2: grid localisation without and with ML, side by side: one robot, the same sca
 
     ros2 launch warehouse_ml compare_localization.launch.py              # fixed 3x3 vs ML
     ros2 launch warehouse_ml compare_localization.launch.py fixed:=7     # fixed 7x7 vs ML: same accuracy, more work?
+    ros2 launch warehouse_ml compare_localization.launch.py model_path:=$HOME/grid_model.joblib   # your own model
 
 Two localizer_nodes, in two namespaces:
     /fixed/localizer/...   always the same grid size              red path
@@ -33,7 +34,7 @@ class CompareLocalizationLaunch:
                 show_grid=False,  # one set of cells on screen is enough: the ML one
             ),
             W2Nodes.localizer(sim_time, 3, ml=True, namespace="ml", label="with ML", text_offset=-1.3),
-            W2Nodes.recommender(sim_time, namespace="ml"),
+            W2Nodes.recommender(sim_time, W2Nodes.str_arg(context, "model_path"), namespace="ml"),
             W2Nodes.patrol(sim_time),
         ]
 
