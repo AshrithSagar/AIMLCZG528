@@ -78,6 +78,7 @@ class LocalizerNode(WarehouseNode):
         self.grid_size_from_topic: int | None = None
         self.waiting_scan: LaserScan | None = None
         self.scans_corrected, self.candidates_scored = 0, 0  # for "candidates per scan" in RViz
+        self.logged_grid_size = 0  # the grid size last printed in the terminal
         self.pose_pub = self.create_publisher(PoseStamped, "localizer/pose", 10)
         self.path_pubs = {
             name: self.create_publisher(PathMsg, f"localizer/path/{name}", 10)
@@ -146,7 +147,19 @@ class LocalizerNode(WarehouseNode):
         self.estimate = localizer.best(self.hypotheses).pose
         self.scans_corrected += 1
         self.candidates_scored += len(self.hypotheses)
+        self._log_grid_size()
         self._publish()
+
+    def _log_grid_size(self) -> None:
+        """Print the number of hypotheses whenever the grid size changes (ML, `ros2 param set`, or at start)."""
+        size = self.grid_size
+        if self.param("candidates", "random") != "grid" or size == self.logged_grid_size:
+            return
+        source = "ML" if self.grid_size_from_topic else "fixed"
+        self.get_logger().info(
+            f"grid {size}x{size} ({source}): {len(self.hypotheses)} hypotheses = {size}x{size} positions x 3 headings"
+        )
+        self.logged_grid_size = size
 
     # ----- output -----------------------------------------------------------------------
     def _publish(self) -> None:
