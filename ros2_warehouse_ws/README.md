@@ -83,7 +83,7 @@ Localisation will be covered in more depth later, in webinar-2.
 - **Where do I add an obstacle?** In `src/warehouse_description/config/warehouse.yaml` (not the URDF, which describes the robot). Rebuild, relaunch.
 - **How do I start my own node?** Subclass `rclpy.node.Node`, give it a name, create its subscriptions (with a callback) and publishers, then `rclpy.spin(node)`. Every node in `warehouse_lab/nodes/` has this shape.
 
-## Run (W2)
+## Run (Webinar-2)
 
 ```shell
 # The ML workflow: data -> train + check -> model file
