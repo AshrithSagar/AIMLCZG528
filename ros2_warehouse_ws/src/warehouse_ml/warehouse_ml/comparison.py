@@ -5,8 +5,9 @@ The same drive as `ml_localization.launch.py`: the robot patrols around the shel
 sometimes slips. At every scan the localiser scores a grid of candidate poses around its estimate and keeps
 the best. Only the grid size differs:
 
-    without ML   always 3x3 (cheap, slow to recover from a slip)  or  always 7x7 (recovers, 5x the work)
-    with ML      the trained model picks 3x3 / 5x5 / 7x7 for every scan
+    without ML   always the smallest grid (3x3: cheap, slow to recover from a slip)
+                 or always the largest (11x11: recovers, 13x the work)
+    with ML      the trained model picks one of GridChoice.sizes (3x3 / 7x7 / 11x11) for every scan
 
     ros2 run warehouse_ml compare_grid_localization
     ros2 run warehouse_ml compare_grid_localization --laps 2 --seeds 3 --slip-size 0.8
@@ -84,7 +85,7 @@ class LearnedGridSize(GridSizePolicy):
 
     @property
     def name(self) -> str:
-        return "ML (3x3/5x5/7x7)"
+        return "ML (" + "/".join(f"{s}x{s}" for s in self.recommender.sizes) + ")"
 
     def size_for(
         self, scan: Scan, estimate: Pose2D, moved: float, turned: float
@@ -100,7 +101,7 @@ class DriveSettings:
     """The same defaults as ml_localization.launch.py and simulator_node."""
 
     laps: int = 1
-    start: Pose2D = Pose2D(1.5, 1.2, 0.0)
+    start: Pose2D = field(default_factory=lambda: Pose2D(1.5, 1.2, 0.0))
     rate_hz: float = 20.0
     scan_every: int = 4  # steps: 20 Hz motion, 5 Hz scans
     odom_noise: float = 0.1
@@ -284,12 +285,12 @@ class CompareApp:
             laps=args.laps, slip_size=args.slip_size, slip_rate=args.slip_rate
         )
         drive = ClosedLoopDrive(world, settings)
+        recommender = GridRecommender(args.model)
+        smallest, largest = min(recommender.sizes), max(recommender.sizes)
         policies: list[GridSizePolicy] = [
-            FixedGridSize(3),
-            FixedGridSize(7),
-            LearnedGridSize(
-                GridRecommender(args.model), GridFeatures(BeamModel(world))
-            ),
+            FixedGridSize(smallest),
+            FixedGridSize(largest),
+            LearnedGridSize(recommender, GridFeatures(BeamModel(world))),
         ]
 
         results = []

@@ -7,7 +7,7 @@ One row = one moment when a scan arrives:
     2. make up how wrong the odometry-based estimate is: usually a little, sometimes (a wheel slip) a lot
     3. take a noisy scan from the true pose
     4. features: what the robot knows (see features.py)
-    5. label: the SMALLEST grid (3x3, 5x5 or 7x7) that would have found the true pose from the estimate
+    5. label: the SMALLEST grid (GridChoice.sizes: 3x3, 7x7 or 11x11) that would have found the true pose
        (rows where no grid finds it are left out: no grid size can help there)
 
     ros2 run warehouse_ml generate_grid_dataset --rows 3000 --out grid_dataset.csv
@@ -39,7 +39,11 @@ from .features import GridFeatures
 class GridChoice:
     """The grid sizes the model can recommend (the classes), and what counts as "found"."""
 
-    sizes: tuple[int, ...] = (3, 15, 30)
+    sizes: tuple[int, ...] = (
+        3,
+        7,
+        11,
+    )  # odd, so the estimate is the centre cell; reach 0.1 / 0.3 / 0.5 m
     spacing: float = 0.10  # m, between grid points
     found_within: float = 0.10  # m: "found" = the best candidate is this close to the truth (one grid step)
 
@@ -74,9 +78,9 @@ class GridDatasetGenerator:
         return np.array([x for x, _ in data]), np.array([y for _, y in data])
 
     def _estimate_error(self) -> tuple[float, float, float]:
-        """How wrong the estimate is: a little drift half of the time, a slip of 0.1-0.45 m the other half."""
+        """How wrong the estimate is: a little drift half of the time, a slip of 0.1-0.6 m the other half (the simulator slips 0.5 m)."""
         size = (
-            self.rng.uniform(0.1, 0.45)
+            self.rng.uniform(0.1, 0.6)
             if self.rng.random() < 0.5
             else abs(self.rng.normal(0.0, 0.04))
         )
@@ -155,5 +159,13 @@ class GenerateDatasetApp:
         ).generate(args.rows)
         GridDatasetFile.save(args.out, x, y)
         print(
-            f"wrote {len(y)} rows to {args.out}; label counts (3x3, 5x5, 7x7): {np.bincount(y, minlength=3)}"
+            f"wrote {len(y)} rows to {args.out}; label counts "
+            + ", ".join(
+                f"{s}x{s}: {n}"
+                for s, n in zip(
+                    GridChoice().sizes,
+                    np.bincount(y, minlength=len(GridChoice().sizes)),
+                    strict=True,
+                )
+            )
         )

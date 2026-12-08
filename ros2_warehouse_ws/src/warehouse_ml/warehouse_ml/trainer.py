@@ -47,7 +47,7 @@ class TrainingReport:
 
 
 class GridModelTrainer:
-    def __init__(self, max_depth: int = 3, seed: int = 0) -> None:
+    def __init__(self, max_depth: int = 2, seed: int = 0) -> None:
         self.model = DecisionTreeClassifier(max_depth=max_depth, random_state=seed)
         self.seed = seed
 
@@ -128,7 +128,7 @@ class TrainModelApp:
             "--data", type=Path, default=None, help="CSV from generate_grid_dataset"
         )
         parser.add_argument("--out", type=Path, default=cls.DEFAULT_MODEL)
-        parser.add_argument("--max-depth", type=int, default=3)
+        parser.add_argument("--max-depth", type=int, default=2)
         args = parser.parse_args()
         x, y = GridDatasetFile.load(args.data or cls.default_dataset())
         trainer = GridModelTrainer(args.max_depth)

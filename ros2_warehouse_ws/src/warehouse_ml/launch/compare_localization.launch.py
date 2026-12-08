@@ -2,7 +2,7 @@
 W2: grid localisation without and with ML, side by side: one robot, the same scans, the same slips.
 
     ros2 launch warehouse_ml compare_localization.launch.py              # fixed 3x3 vs ML
-    ros2 launch warehouse_ml compare_localization.launch.py fixed:=7     # fixed 7x7 vs ML: same accuracy, more work?
+    ros2 launch warehouse_ml compare_localization.launch.py fixed:=11    # fixed 11x11 vs ML: same accuracy, 10x the work
     ros2 launch warehouse_ml compare_localization.launch.py model_path:=$HOME/grid_model.joblib   # your own model
 
 Two localizer_nodes, in two namespaces:
@@ -44,7 +44,9 @@ class CompareLocalizationLaunch:
 
 
 def generate_launch_description() -> LaunchDescription:
-    fixed = DeclareLaunchArgument("fixed", default_value="3", choices=["3", "5", "7"])
+    fixed = DeclareLaunchArgument(
+        "fixed", default_value="3", choices=["3", "5", "7", "9", "11"]
+    )
     return SlipSimulation.launch(
         [fixed], CompareLocalizationLaunch.nodes, W2Nodes.rviz_config("compare.rviz")
     )

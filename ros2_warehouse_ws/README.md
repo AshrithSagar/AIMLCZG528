@@ -94,13 +94,13 @@ ros2 run warehouse_ml compare_grid_localization                       # with vs 
 
 # The model in ROS: odometry slips now and then; compare
 ros2 launch warehouse_ml ml_localization.launch.py grid:=3     # always 3x3 (27 candidates): slow to recover
-ros2 launch warehouse_ml ml_localization.launch.py grid:=7     # always 7x7 (147 candidates): recovers, 5x the work
-ros2 launch warehouse_ml ml_localization.launch.py             # grid:=ml, the model picks 3x3 / 5x5 / 7x7 per scan
+ros2 launch warehouse_ml ml_localization.launch.py grid:=11    # always 11x11 (363 candidates): recovers, 13x the work
+ros2 launch warehouse_ml ml_localization.launch.py             # grid:=ml, the model picks 3x3 / 7x7 / 11x11 per scan
 ros2 topic echo /grid_size
 
 # Without and with ML side by side: one robot, the same slips
 ros2 launch warehouse_ml compare_localization.launch.py             # fixed 3x3 (red) vs ML (blue); green = truth
-ros2 launch warehouse_ml compare_localization.launch.py fixed:=7    # fixed 7x7 vs ML
+ros2 launch warehouse_ml compare_localization.launch.py fixed:=11   # fixed 11x11 vs ML
 ros2 launch warehouse_ml compare_localization.launch.py model_path:=$HOME/grid_model.joblib   # a model you trained with --out
 ```
 
@@ -117,16 +117,16 @@ ros2 param set /localizer_node show_grid false      # hide the coloured cells
 
 In RViz, tick **Floor cells (0.1 m)** to see the whole floor cut into cells of the same size as the candidate grid: the localiser only scores the small window around its estimate (local), not all 100 x 80 = 8,000 cells of the floor x 3 headings = 24,000 hypotheses (global).
 
-`compare_grid_localization` drives the same patrol (with the same slips) three times, fixed 3x3, fixed 7x7 and ML, and prints:
+`compare_grid_localization` drives the same patrol (with the same slips) three times, fixed 3x3, fixed 11x11 and ML, and prints:
 
 ```plaintext
 grid size          candidates/scan  ms/scan  mean error  time > 15 cm  sizes used
 fixed 3x3                       27      0.7     0.095 m           14%  3x3 100%
-fixed 7x7                      147      4.5     0.067 m            5%  7x7 100%
-ML (3x3/5x5/7x7)                31      1.3     0.074 m            7%  3x3 95%, 5x5 2%, 7x7 3%
+fixed 11x11                    363      9.4     0.065 m            3%  11x11 100%
+ML (3x3/7x7/11x11)              36      1.2     0.068 m            4%  3x3 96%, 7x7 2%, 11x11 2%
 ```
 
-With ML: about the accuracy of 7x7, at about the cost of 3x3. Try `--slip-size 0.8` or `--laps 2 --seeds 3`.
+With ML: about the accuracy of 11x11, at about the cost of 3x3. Try `--slip-size 0.8` or `--laps 2 --seeds 3`.
 
 The model file is `~/.ros/warehouse_ml/grid_model.joblib` (parameter `model_path` of `grid_recommender_node`). If it doesn't exist, the node trains one from the shipped dataset on start-up.
 

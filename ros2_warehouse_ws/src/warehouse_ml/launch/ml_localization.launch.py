@@ -1,9 +1,9 @@
 """
 W2: the localizer with a grid of candidates, sized by the ML model.
 
-    ros2 launch warehouse_ml ml_localization.launch.py              # grid:=ml  the model picks 3x3 / 5x5 / 7x7 per scan
+    ros2 launch warehouse_ml ml_localization.launch.py              # grid:=ml  the model picks 3x3 / 7x7 / 11x11 per scan
     ros2 launch warehouse_ml ml_localization.launch.py grid:=3      # always 3x3: cheap, slow to recover from a slip
-    ros2 launch warehouse_ml ml_localization.launch.py grid:=7      # always 7x7: recovers fast, 5x the work
+    ros2 launch warehouse_ml ml_localization.launch.py grid:=11     # always 11x11: recovers fast, 13x the work
     ros2 launch warehouse_ml ml_localization.launch.py model_path:=$HOME/grid_model.joblib   # your own model file
 
 The simulator's odometry drifts, and sometimes slips (slip_rate per second, slip_size metres).
@@ -40,6 +40,6 @@ class MlLocalizationLaunch:
 
 def generate_launch_description() -> LaunchDescription:
     grid = DeclareLaunchArgument(
-        "grid", default_value="ml", choices=["ml", "3", "5", "7"]
+        "grid", default_value="ml", choices=["ml", "3", "5", "7", "9", "11"]
     )
     return SlipSimulation.launch([grid], MlLocalizationLaunch.nodes)

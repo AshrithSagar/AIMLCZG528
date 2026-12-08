@@ -59,10 +59,10 @@ def test_shipped_dataset_trains_a_useful_model(tmp_path):
     report = trainer.train(x, y)
     assert report.test_accuracy > 0.75
     trainer.save(tmp_path / "m.joblib")
-    assert GridRecommender(tmp_path / "m.joblib").recommend(x[0]) in (3, 15, 30)
+    assert GridRecommender(tmp_path / "m.joblib").recommend(x[0]) in (3, 7, 11)
 
 
-def test_ml_grid_is_cheaper_than_7x7_and_better_than_3x3(tmp_path):
+def test_ml_grid_is_cheaper_than_11x11_and_better_than_3x3(tmp_path):
     trainer = GridModelTrainer()
     trainer.train(
         *GridDatasetFile.load(SRC / "warehouse_ml" / "data" / "grid_dataset.csv")
@@ -71,7 +71,7 @@ def test_ml_grid_is_cheaper_than_7x7_and_better_than_3x3(tmp_path):
     drive = ClosedLoopDrive(WORLD, DriveSettings())
     small, large = (
         drive.run(FixedGridSize(3), seed=0),
-        drive.run(FixedGridSize(7), seed=0),
+        drive.run(FixedGridSize(11), seed=0),
     )
     ml = drive.run(
         LearnedGridSize(
@@ -79,5 +79,5 @@ def test_ml_grid_is_cheaper_than_7x7_and_better_than_3x3(tmp_path):
         ),
         seed=0,
     )
-    assert ml.candidates < 0.5 * large.candidates
+    assert ml.candidates < 0.25 * large.candidates
     assert np.mean(ml.errors) < np.mean(small.errors)
