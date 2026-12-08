@@ -237,10 +237,14 @@ class ReportWriter:
         lines = [
             f"# VSLAM benchmark — {self.seq.name}",
             "",
-            (f"Machine: {self.info['cpu_count']} CPUs, OpenCV {self.info['opencv']}, "
-            f"torch {self.info['torch']}, CUDA {'yes (' + self.info.get('gpu', '') + ')' if self.info['cuda_available'] else 'no'}"),
-            (f"Input: {len(self.frames)} frames, {self.seq.camera.width}x{self.seq.camera.height} @ {self.input_hz:.0f} Hz, "
-            f"depth: {'learned (' + self.depth['model'] + '; fps includes its inference time)' if self.depth else 'sensor'}"),
+            (
+                f"Machine: {self.info['cpu_count']} CPUs, OpenCV {self.info['opencv']}, "
+                f"torch {self.info['torch']}, CUDA {'yes (' + self.info.get('gpu', '') + ')' if self.info['cuda_available'] else 'no'}"
+            ),
+            (
+                f"Input: {len(self.frames)} frames, {self.seq.camera.width}x{self.seq.camera.height} @ {self.input_hz:.0f} Hz, "
+                f"depth: {'learned (' + self.depth['model'] + '; fps includes its inference time)' if self.depth else 'sensor'}"
+            ),
             "",
             "Configuration = `features[+matcher][@place_recognition]` (defaults: brute-force matching, proximity loop search).",
             "",
@@ -276,8 +280,10 @@ class ReportWriter:
             "",
             "## Loop closure: place recognition",
             "",
-            ("Ground truth: same place = true poses within 1 m and 30°. Recall@1 counts queries whose best "
-            "candidate (before the geometric check) is a true revisit; false loops = accepted but wrong."),
+            (
+                "Ground truth: same place = true poses within 1 m and 30°. Recall@1 counts queries whose best "
+                "candidate (before the geometric check) is a true revisit; false loops = accepted but wrong."
+            ),
             "",
             "| configuration | queries | with a true revisit | recall@1 | loops accepted | false loops | ms / query |",
             "| --- | --- | --- | --- | --- | --- | --- |",
@@ -304,8 +310,10 @@ class ReportWriter:
             "",
             "| model | device | ms / frame | AbsRel | RMSE m | δ<1.25 | median scale |",
             "| --- | --- | --- | --- | --- | --- | --- |",
-            (f"| {d['model']} | {d['device']} | {d['ms_mean']:.0f} | {d['abs_rel']:.3f} | {d['rmse_m']:.3f} | "
-            f"{d['delta_1']:.3f} | {d['median_scale']:.2f} |"),
+            (
+                f"| {d['model']} | {d['device']} | {d['ms_mean']:.0f} | {d['abs_rel']:.3f} | {d['rmse_m']:.3f} | "
+                f"{d['delta_1']:.3f} | {d['median_scale']:.2f} |"
+            ),
         ]
 
     def _trajectories(self, runs: list[BackendRun]) -> None:

@@ -206,8 +206,10 @@ class Summary:
         lines = [
             "# W2 localization benchmark",
             "",
-            (f"Machine: {p['system']['cpu_count']} CPUs ({p['system']['platform']}); "
-            f"{p['scenario']['scans']} scans at 5 Hz, kidnapped at t = {fmt(p['scenario']['kidnap_t'])} s"),
+            (
+                f"Machine: {p['system']['cpu_count']} CPUs ({p['system']['platform']}); "
+                f"{p['scenario']['scans']} scans at 5 Hz, kidnapped at t = {fmt(p['scenario']['kidnap_t'])} s"
+            ),
             "",
             "| method | converged in s | tracking RMSE cm | heading RMSE deg | recovered after kidnap in s | ms / update (mean, p95) |",
             "| --- | --- | --- | --- | --- | --- |",
@@ -222,9 +224,11 @@ class Summary:
         if "train_seconds" in tr:
             lines += [
                 "",
-                (f"Regressor: {int(tr['params'])} parameters, trained on {int(tr['samples'])} scans in "
-                f"{tr['train_seconds']:.0f} s on CPU; validation median error {tr['val_median_pos_err_m'] * 100:.0f} cm "
-                f"(p90 {tr['val_p90_pos_err_m'] * 100:.0f} cm), inference {tr['inference_us']:.0f} µs/scan."),
+                (
+                    f"Regressor: {int(tr['params'])} parameters, trained on {int(tr['samples'])} scans in "
+                    f"{tr['train_seconds']:.0f} s on CPU; validation median error {tr['val_median_pos_err_m'] * 100:.0f} cm "
+                    f"(p90 {tr['val_p90_pos_err_m'] * 100:.0f} cm), inference {tr['inference_us']:.0f} µs/scan."
+                ),
             ]
         lines += [
             "",
