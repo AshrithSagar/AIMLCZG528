@@ -42,7 +42,13 @@ class LineFeature:
         direction = np.array([-normal[1], normal[0]])
         t = (pts - c) @ direction
         p0, p1 = c + direction * t.min(), c + direction * t.max()
-        return cls(rho, alpha, len(pts), (float(p0[0]), float(p0[1])), (float(p1[0]), float(p1[1])))
+        return cls(
+            rho,
+            alpha,
+            len(pts),
+            (float(p0[0]), float(p0[1])),
+            (float(p1[0]), float(p1[1])),
+        )
 
     @classmethod
     def through(cls, a: FloatArray, b: FloatArray) -> LineFeature:
@@ -86,15 +92,23 @@ class LineExtractor:
             remaining = remaining[~best_inliers]
         return lines
 
-    def hypotheses(self, pts: FloatArray, rng: np.random.Generator | None = None) -> list[np.ndarray]:
+    def hypotheses(
+        self, pts: FloatArray, rng: np.random.Generator | None = None
+    ) -> list[np.ndarray]:
         """Inlier masks of every two-point line hypothesis (a random subset if there are many)."""
         n = len(pts)
         pairs = [(i, j) for i in range(n) for j in range(i + 1, n)]
         if len(pairs) > self.params.candidates:
             rng = rng or np.random.default_rng(self.params.seed)
-            pairs = [tuple(rng.choice(n, 2, replace=False)) for _ in range(self.params.candidates)]
-        return [LineFeature.through(pts[i], pts[j]).distances(pts) < self.params.dist_tol
-                for i, j in pairs if not np.allclose(pts[i], pts[j])]
+            pairs = [
+                tuple(rng.choice(n, 2, replace=False))
+                for _ in range(self.params.candidates)
+            ]
+        return [
+            LineFeature.through(pts[i], pts[j]).distances(pts) < self.params.dist_tol
+            for i, j in pairs
+            if not np.allclose(pts[i], pts[j])
+        ]
 
     def _best_inliers(self, pts: FloatArray, rng: np.random.Generator) -> np.ndarray:
         best, best_key = np.zeros(len(pts), dtype=bool), (0, 0.0)
@@ -106,14 +120,20 @@ class LineExtractor:
 
     @staticmethod
     def _extent(pts: FloatArray) -> float:
-        return float(np.linalg.norm(pts.max(axis=0) - pts.min(axis=0))) if len(pts) else 0.0
+        return (
+            float(np.linalg.norm(pts.max(axis=0) - pts.min(axis=0)))
+            if len(pts)
+            else 0.0
+        )
 
 
 class LineMap:
     """The feature map M: every face of every box (walls and obstacles) as a segment in the map frame."""
 
     def __init__(self, segments: FloatArray) -> None:
-        self.segments = np.asarray(segments, dtype=np.float64).reshape(-1, 2, 2)  # (M, 2 ends, xy)
+        self.segments = np.asarray(segments, dtype=np.float64).reshape(
+            -1, 2, 2
+        )  # (M, 2 ends, xy)
 
     @classmethod
     def from_world(cls, world: WorldSpec) -> LineMap:
@@ -131,7 +151,9 @@ class LineMap:
         poses = np.atleast_2d(poses)
         c, s = np.cos(poses[:, 2]), np.sin(poses[:, 2])
         rel = self.segments[None] - poses[:, None, None, :2]  # (N, M, 2, 2)
-        lx = c[:, None, None] * rel[..., 0] + s[:, None, None] * rel[..., 1]  # world -> sensor
+        lx = (
+            c[:, None, None] * rel[..., 0] + s[:, None, None] * rel[..., 1]
+        )  # world -> sensor
         ly = -s[:, None, None] * rel[..., 0] + c[:, None, None] * rel[..., 1]
         dx, dy = lx[..., 1] - lx[..., 0], ly[..., 1] - ly[..., 0]
         length = np.hypot(dx, dy)

@@ -25,13 +25,20 @@ class DynamicObstaclesNode(LabNode):
     def __init__(self) -> None:
         super().__init__("dynamic_obstacles_node")
         scale = self.param("speed_scale", 1.0)
-        self.crowd = Crowd(tuple(Walker(w.a, w.b, w.speed * scale, w.phase) for w in Crowd.w1_arena().walkers))
+        self.crowd = Crowd(
+            tuple(
+                Walker(w.a, w.b, w.speed * scale, w.phase)
+                for w in Crowd.w1_arena().walkers
+            )
+        )
         self.radius = self.param("obstacle_radius", 0.25)
         self.t0 = self._now()
         self.pub = self.create_publisher(PoseArray, "/obstacles", 10)
         self.marker_pub = self.create_publisher(MarkerArray, "/obstacles/markers", 10)
         self.create_timer(1.0 / self.param("rate_hz", 10.0), self._publish)
-        self.get_logger().info(f"{len(self.crowd.walkers)} people walking (speed x{scale})")
+        self.get_logger().info(
+            f"{len(self.crowd.walkers)} people walking (speed x{scale})"
+        )
 
     def _now(self) -> float:
         return self.get_clock().now().nanoseconds * 1e-9
@@ -54,7 +61,11 @@ class DynamicObstaclesNode(LabNode):
         m = Marker()
         m.header.frame_id, m.header.stamp = self.MAP_FRAME, stamp
         m.ns, m.id, m.type, m.action = "people", i, Marker.CYLINDER, Marker.ADD
-        m.pose.position.x, m.pose.position.y, m.pose.position.z = p.position.x, p.position.y, self.HEIGHT / 2
+        m.pose.position.x, m.pose.position.y, m.pose.position.z = (
+            p.position.x,
+            p.position.y,
+            self.HEIGHT / 2,
+        )
         m.pose.orientation.w = 1.0
         m.scale.x = m.scale.y = 2 * self.radius
         m.scale.z = self.HEIGHT

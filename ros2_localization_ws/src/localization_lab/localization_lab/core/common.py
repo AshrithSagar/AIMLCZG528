@@ -58,7 +58,9 @@ class Localizer(ABC):
         """Uniform belief over the free space (global localization / 'I am lost')."""
 
     @abstractmethod
-    def reset_at(self, pose: Pose2D, std_xy: float = 0.25, std_theta: float = 0.2) -> None:
+    def reset_at(
+        self, pose: Pose2D, std_xy: float = 0.25, std_theta: float = 0.2
+    ) -> None:
         """Gaussian belief around a known pose (RViz '2D Pose Estimate')."""
 
     @abstractmethod
@@ -76,7 +78,10 @@ class Localizer(ABC):
         t1 = time.perf_counter()
         self.correct(scan)
         t2 = time.perf_counter()
-        self.stats.predict_ms, self.stats.correct_ms = 1000 * (t1 - t0), 1000 * (t2 - t1)
+        self.stats.predict_ms, self.stats.correct_ms = (
+            1000 * (t1 - t0),
+            1000 * (t2 - t1),
+        )
         return self.estimate()
 
 
@@ -92,9 +97,17 @@ class ArenaMask:
 
         free = ~grid.occupied
         labels, n = label(free)
-        border = set(np.unique(np.concatenate((labels[0], labels[-1], labels[:, 0], labels[:, -1])))) - {0}
-        sizes = [(int((labels == k).sum()), k) for k in range(1, n + 1) if k not in border]
-        return labels == max(sizes)[1] if sizes else free  # open map: every free cell counts
+        border = set(
+            np.unique(
+                np.concatenate((labels[0], labels[-1], labels[:, 0], labels[:, -1]))
+            )
+        ) - {0}
+        sizes = [
+            (int((labels == k).sum()), k) for k in range(1, n + 1) if k not in border
+        ]
+        return (
+            labels == max(sizes)[1] if sizes else free
+        )  # open map: every free cell counts
 
 
 class FreeSpace:
@@ -112,15 +125,22 @@ class FreeSpace:
     def sample(self, n: int, rng: np.random.Generator) -> FloatArray:
         idx = rng.integers(0, self.cells_x.size, n)
         jitter = (rng.random((n, 2)) - 0.5) * self.grid.resolution
-        return np.column_stack((self.cells_x[idx] + jitter[:, 0], self.cells_y[idx] + jitter[:, 1],
-                                rng.uniform(-math.pi, math.pi, n)))
+        return np.column_stack(
+            (
+                self.cells_x[idx] + jitter[:, 0],
+                self.cells_y[idx] + jitter[:, 1],
+                rng.uniform(-math.pi, math.pi, n),
+            )
+        )
 
     def contains(self, xy: FloatArray, clearance: float = 0.0) -> NDArray[np.bool_]:
         gx, gy = self.grid.world_to_grid(xy[:, 0], xy[:, 1])
         inside = self.grid.in_bounds(gx, gy)
         out = np.zeros(len(xy), dtype=bool)
         out[inside] = self.arena[gy[inside], gx[inside]]
-        return out & (self.grid.distance_to_nearest(xy[:, 0], xy[:, 1], cap=10.0) > clearance)
+        return out & (
+            self.grid.distance_to_nearest(xy[:, 0], xy[:, 1], cap=10.0) > clearance
+        )
 
 
 class WeightedPoses:
@@ -145,11 +165,19 @@ class W1Assets:
         try:
             from ament_index_python.packages import get_package_share_directory  # noqa: PLC0415
 
-            return Path(get_package_share_directory("mobile_bot_description")) / "config"
+            return (
+                Path(get_package_share_directory("mobile_bot_description")) / "config"
+            )
         except Exception:  # noqa: BLE001 - not sourced: fall back to the source tree next to sensor_motion_lab
             import sensor_motion_lab  # noqa: PLC0415
 
-            cand = Path(sensor_motion_lab.__file__).resolve().parents[2] / "mobile_bot_description" / "config"
+            cand = (
+                Path(sensor_motion_lab.__file__).resolve().parents[2]
+                / "mobile_bot_description"
+                / "config"
+            )
             if cand.is_dir():
                 return cand
-            raise FileNotFoundError("cannot find mobile_bot_description/config (source the W1 workspace)")
+            raise FileNotFoundError(
+                "cannot find mobile_bot_description/config (source the W1 workspace)"
+            )

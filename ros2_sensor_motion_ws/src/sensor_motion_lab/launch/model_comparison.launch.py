@@ -17,12 +17,27 @@ from launch_ros.actions import Node
 
 
 def generate_launch_description() -> LaunchDescription:
-    rviz = str(Path(get_package_share_directory("sensor_motion_lab")) / "rviz" / "comparison.rviz")
-    return LaunchDescription([
-        DeclareLaunchArgument("case", default_value="A", choices=["A", "B"]),
-        DeclareLaunchArgument("rviz", default_value="true"),
-        Node(package="sensor_motion_lab", executable="model_comparison_node", output="screen",
-             parameters=[{"case": LaunchConfiguration("case")}]),
-        Node(package="rviz2", executable="rviz2", arguments=["-d", rviz], output="log",
-             condition=IfCondition(LaunchConfiguration("rviz"))),
-    ])
+    rviz = str(
+        Path(get_package_share_directory("sensor_motion_lab"))
+        / "rviz"
+        / "comparison.rviz"
+    )
+    return LaunchDescription(
+        [
+            DeclareLaunchArgument("case", default_value="A", choices=["A", "B"]),
+            DeclareLaunchArgument("rviz", default_value="true"),
+            Node(
+                package="sensor_motion_lab",
+                executable="model_comparison_node",
+                output="screen",
+                parameters=[{"case": LaunchConfiguration("case")}],
+            ),
+            Node(
+                package="rviz2",
+                executable="rviz2",
+                arguments=["-d", rviz],
+                output="log",
+                condition=IfCondition(LaunchConfiguration("rviz")),
+            ),
+        ]
+    )

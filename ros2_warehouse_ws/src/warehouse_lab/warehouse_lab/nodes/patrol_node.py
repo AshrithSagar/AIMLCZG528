@@ -23,7 +23,9 @@ class PatrolNode(WarehouseNode):
     def __init__(self) -> None:
         super().__init__("patrol_node")
         moves = PatrolRoute.laps(self.param("laps", 1))
-        self.follower = RouteFollower(moves, self.param("speed", 0.3), self.param("turn_speed", 0.5))
+        self.follower = RouteFollower(
+            moves, self.param("speed", 0.3), self.param("turn_speed", 0.5)
+        )
         self.pub = self.create_publisher(Twist, "/cmd_vel", 10)
         self.timer = self.create_timer(1.0 / self.RATE, self._tick)
         self.get_logger().info(f"Patrolling: {len(moves)} moves")

@@ -34,7 +34,8 @@ class TrainingReport:
     def __str__(self) -> str:
         sizes = [f"{s}x{s}" for s in GridChoice().sizes]
         conf = "\n".join(
-            f"  true {sizes[i]:>4}: " + "  ".join(f"{v:5d}" for v in row) for i, row in enumerate(self.confusion)
+            f"  true {sizes[i]:>4}: " + "  ".join(f"{v:5d}" for v in row)
+            for i, row in enumerate(self.confusion)
         )
         top = sorted(self.importances.items(), key=lambda kv: -kv[1])[:5]
         return (
@@ -51,20 +52,33 @@ class GridModelTrainer:
         self.seed = seed
 
     def train(self, x: np.ndarray, y: np.ndarray) -> TrainingReport:
-        x_train, x_test, y_train, y_test = train_test_split(x, y, test_size=0.2, random_state=self.seed, stratify=y)
+        x_train, x_test, y_train, y_test = train_test_split(
+            x, y, test_size=0.2, random_state=self.seed, stratify=y
+        )
         self.model.fit(x_train, y_train)
         names = GridFeatures.names()
         return TrainingReport(
             train_accuracy=accuracy_score(y_train, self.model.predict(x_train)),
             test_accuracy=accuracy_score(y_test, self.model.predict(x_test)),
-            confusion=confusion_matrix(y_test, self.model.predict(x_test), labels=range(len(GridChoice().sizes))),
+            confusion=confusion_matrix(
+                y_test,
+                self.model.predict(x_test),
+                labels=range(len(GridChoice().sizes)),
+            ),
             importances=dict(zip(names, self.model.feature_importances_, strict=True)),
             rules=export_text(self.model, feature_names=names),
         )
 
     def save(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
-        joblib.dump({"model": self.model, "features": GridFeatures.names(), "sizes": GridChoice().sizes}, path)
+        joblib.dump(
+            {
+                "model": self.model,
+                "features": GridFeatures.names(),
+                "sizes": GridChoice().sizes,
+            },
+            path,
+        )
 
 
 class GridModelFile:
@@ -78,8 +92,15 @@ class GridModelFile:
         try:
             from ament_index_python.packages import get_package_share_directory
 
-            return Path(get_package_share_directory("warehouse_ml")) / "data" / "grid_dataset.csv"
-        except (ImportError, LookupError):  # not built / not sourced: use the source tree
+            return (
+                Path(get_package_share_directory("warehouse_ml"))
+                / "data"
+                / "grid_dataset.csv"
+            )
+        except (
+            ImportError,
+            LookupError,
+        ):  # not built / not sourced: use the source tree
             return Path(__file__).resolve().parents[1] / "data" / "grid_dataset.csv"
 
     @classmethod
@@ -103,7 +124,9 @@ class TrainModelApp:
     @classmethod
     def main(cls) -> None:
         parser = argparse.ArgumentParser(description="Train the grid-size classifier.")
-        parser.add_argument("--data", type=Path, default=None, help="CSV from generate_grid_dataset")
+        parser.add_argument(
+            "--data", type=Path, default=None, help="CSV from generate_grid_dataset"
+        )
         parser.add_argument("--out", type=Path, default=cls.DEFAULT_MODEL)
         parser.add_argument("--max-depth", type=int, default=3)
         args = parser.parse_args()

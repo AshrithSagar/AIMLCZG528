@@ -59,17 +59,28 @@ class DescriptorMatcher(FeatureMatcher):
 
     def _bf(self, binary: bool) -> cv2.BFMatcher:
         if binary not in self._bf_cache:
-            self._bf_cache[binary] = cv2.BFMatcher(cv2.NORM_HAMMING if binary else cv2.NORM_L2)
+            self._bf_cache[binary] = cv2.BFMatcher(
+                cv2.NORM_HAMMING if binary else cv2.NORM_L2
+            )
         return self._bf_cache[binary]
 
     def _match(self, query: Features, train: Features) -> NDArray[np.intp]:
         bf = self._bf(query.binary)
         fwd = bf.knnMatch(query.descriptors, train.descriptors, k=2)
-        good = {m.queryIdx: m.trainIdx for m, n in (p for p in fwd if len(p) == 2) if m.distance < self.ratio * n.distance}
+        good = {
+            m.queryIdx: m.trainIdx
+            for m, n in (p for p in fwd if len(p) == 2)
+            if m.distance < self.ratio * n.distance
+        }
         if not good:
             return np.zeros((0, 2), dtype=np.intp)
-        back = {m.queryIdx: m.trainIdx for m in bf.match(train.descriptors, query.descriptors)}
-        return np.asarray([(q, t) for q, t in good.items() if back.get(t) == q], dtype=np.intp)
+        back = {
+            m.queryIdx: m.trainIdx
+            for m in bf.match(train.descriptors, query.descriptors)
+        }
+        return np.asarray(
+            [(q, t) for q, t in good.items() if back.get(t) == q], dtype=np.intp
+        )
 
 
 class LightGlueMatcher(FeatureMatcher):
@@ -82,13 +93,21 @@ class LightGlueMatcher(FeatureMatcher):
     name = "lightglue"
     SUPPORTED: ClassVar[tuple[str, ...]] = ("superpoint",)
 
-    def __init__(self, features: str = "superpoint", device: str = "cpu", min_score: float = 0.1) -> None:
+    def __init__(
+        self, features: str = "superpoint", device: str = "cpu", min_score: float = 0.1
+    ) -> None:
         super().__init__()
         if features not in self.SUPPORTED:
-            raise ValueError(f"matcher 'lightglue' needs learned features {self.SUPPORTED}, not '{features}'")
+            raise ValueError(
+                f"matcher 'lightglue' needs learned features {self.SUPPORTED}, not '{features}'"
+            )
         self.rt = TorchRuntime(device)
         lightglue = TorchRuntime.require("lightglue")
-        self.net = lightglue.LightGlue(features=features, filter_threshold=min_score).eval().to(self.rt.device)
+        self.net = (
+            lightglue.LightGlue(features=features, filter_threshold=min_score)
+            .eval()
+            .to(self.rt.device)
+        )
 
     @property
     def device(self) -> str:
@@ -98,24 +117,34 @@ class LightGlueMatcher(FeatureMatcher):
         t = self.rt.torch
         return {
             "keypoints": self.rt.tensor(f.keypoints.astype(np.float32))[None],
-            "descriptors": self.rt.tensor(np.ascontiguousarray(f.descriptors, dtype=np.float32))[None],
-            "image_size": t.tensor([f.image_size], dtype=t.float32, device=self.rt.device),
+            "descriptors": self.rt.tensor(
+                np.ascontiguousarray(f.descriptors, dtype=np.float32)
+            )[None],
+            "image_size": t.tensor(
+                [f.image_size], dtype=t.float32, device=self.rt.device
+            ),
         }
 
     def _match(self, query: Features, train: Features) -> NDArray[np.intp]:
         if query.binary or train.binary:
             raise ValueError("LightGlue needs float (learned) descriptors")
         with self.rt.no_grad():
-            out = self.net({"image0": self._as_input(query), "image1": self._as_input(train)})
+            out = self.net(
+                {"image0": self._as_input(query), "image1": self._as_input(train)}
+            )
         self.rt.synchronize()
-        return out["matches"][0].cpu().numpy().astype(np.intp)  # (K, 2): image0 = query, image1 = train
+        return (
+            out["matches"][0].cpu().numpy().astype(np.intp)
+        )  # (K, 2): image0 = query, image1 = train
 
 
 class MatcherFactory:
     NAMES: ClassVar[tuple[str, ...]] = ("bruteforce", "lightglue")
 
     @classmethod
-    def create(cls, kind: str, feature_type: str, ratio: float = 0.8, device: str = "cpu") -> FeatureMatcher:
+    def create(
+        cls, kind: str, feature_type: str, ratio: float = 0.8, device: str = "cpu"
+    ) -> FeatureMatcher:
         if kind == "bruteforce":
             return DescriptorMatcher(ratio)
         if kind == "lightglue":

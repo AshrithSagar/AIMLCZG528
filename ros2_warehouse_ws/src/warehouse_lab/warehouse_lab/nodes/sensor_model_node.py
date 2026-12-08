@@ -37,8 +37,12 @@ class SensorModelNode(WarehouseNode):
         self.pose: Pose2D | None = None
         self.create_subscription(Odometry, "/ground_truth/odom", self._on_pose, 10)
         self.create_subscription(LaserScan, "/scan", self._on_scan, QoS.sensor())
-        self.expected_pub = self.create_publisher(LaserScan, "/sensor_model/expected_scan", 10)
-        self.marker_pub = self.create_publisher(MarkerArray, "/sensor_model/markers", 10)
+        self.expected_pub = self.create_publisher(
+            LaserScan, "/sensor_model/expected_scan", 10
+        )
+        self.marker_pub = self.create_publisher(
+            MarkerArray, "/sensor_model/markers", 10
+        )
 
     def _model(self) -> BeamModel:
         """Re-read the parameters each time, so `ros2 param set` takes effect at the next scan."""
@@ -67,30 +71,57 @@ class SensorModelNode(WarehouseNode):
         log_l = model.log_likelihood(scan, pose)
 
         stamp = self.now_msg()
-        self.expected_pub.publish(Convert.scan_msg(Scan(scan.angles, z_e, scan.max_range), stamp, msg.header.frame_id))
+        self.expected_pub.publish(
+            Convert.scan_msg(
+                Scan(scan.angles, z_e, scan.max_range), stamp, msg.header.frame_id
+            )
+        )
         self.marker_pub.publish(self._markers(scan, pose, z_e, p_beam, log_l, stamp))
 
     def _markers(
-        self, scan: Scan, pose: Pose2D, z_e: np.ndarray, p_beam: np.ndarray, log_l: float, stamp
+        self,
+        scan: Scan,
+        pose: Pose2D,
+        z_e: np.ndarray,
+        p_beam: np.ndarray,
+        log_l: float,
+        stamp,
     ) -> MarkerArray:
         mk = MarkerMaker(self.MAP_FRAME, stamp)
         origin = (pose.x, pose.y)
-        measured = [self._endpoint(pose, a, z) for a, z in zip(scan.angles, scan.ranges, strict=True)]
-        expected = [self._endpoint(pose, a, z) for a, z in zip(scan.angles, z_e, strict=True)]
+        measured = [
+            self._endpoint(pose, a, z)
+            for a, z in zip(scan.angles, scan.ranges, strict=True)
+        ]
+        expected = [
+            self._endpoint(pose, a, z) for a, z in zip(scan.angles, z_e, strict=True)
+        ]
 
         markers: list[Marker] = [
             mk.delete_all(),
-            mk.lines("expected", [(origin, e) for e in expected], GREEN, width=0.05, z=0.08),
-            mk.lines("measured", [(origin, m) for m in measured], RED, width=0.025, z=0.12),
+            mk.lines(
+                "expected", [(origin, e) for e in expected], GREEN, width=0.05, z=0.08
+            ),
+            mk.lines(
+                "measured", [(origin, m) for m in measured], RED, width=0.025, z=0.12
+            ),
             mk.spheres("measured_ends", measured, RED, size=0.12, z=0.12),
             mk.text(
-                "summary", 0, (pose.x, pose.y + 0.6), f"{scan.num_beams} beams   log p(z|x,m) = {log_l:.1f}", size=0.22
+                "summary",
+                0,
+                (pose.x, pose.y + 0.6),
+                f"{scan.num_beams} beams   log p(z|x,m) = {log_l:.1f}",
+                size=0.22,
             ),
         ]
         if scan.num_beams <= self.MAX_LABELLED_BEAMS:
-            for k, (end, zm, ze, p) in enumerate(zip(measured, scan.ranges, z_e, p_beam, strict=True)):
+            for k, (end, zm, ze, p) in enumerate(
+                zip(measured, scan.ranges, z_e, p_beam, strict=True)
+            ):
                 label = f"B{k + 1}: z_m {zm:.2f}  z_e {ze:.2f}\nerror {zm - ze:+.2f}  p {p:.2f}"
-                markers.append(mk.text("beam_values", k, end, label, size=0.14, rgba=WHITE, z=0.45))
+                markers.append(
+                    mk.text("beam_values", k, end, label, size=0.14, rgba=WHITE, z=0.45)
+                )
         return MarkerArray(markers=markers)
 
     @staticmethod

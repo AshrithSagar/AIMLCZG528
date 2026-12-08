@@ -30,18 +30,30 @@ class PoseRegressorNode(LabNode):
         super().__init__("pose_regressor_node")
         path = Path(self.param("model_path", DEFAULT_MODEL)).expanduser()
         if not path.is_file():
-            raise FileNotFoundError(f"no model at {path}: run `ros2 run localization_lab train_pose_regressor`")
+            raise FileNotFoundError(
+                f"no model at {path}: run `ros2 run localization_lab train_pose_regressor`"
+            )
         self.reg = ScanPoseRegressor.load(path)
         std = self.param("reported_std_xy", 0.3)  # ~ the validation median error
-        self.cov = np.diag([std**2, std**2, self.param("reported_std_theta", 0.15) ** 2])
+        self.cov = np.diag(
+            [std**2, std**2, self.param("reported_std_theta", 0.15) ** 2]
+        )
         self.pub = self.create_publisher(PoseWithCovarianceStamped, "/ml/pose", 10)
         self.create_subscription(LaserScan, "/scan", self._on_scan, QoS.sensor())
         self.times: list[float] = []
         self.create_timer(self.param("report_period", 5.0), self._report)
-        self.get_logger().info(f"Pose regressor loaded from {path} ({self.reg.net.num_params} parameters)")
+        self.get_logger().info(
+            f"Pose regressor loaded from {path} ({self.reg.net.num_params} parameters)"
+        )
 
     def _on_scan(self, msg: LaserScan) -> None:
-        scan = Scan.from_raw(np.asarray(msg.ranges), msg.angle_min, msg.angle_increment, msg.range_min, msg.range_max)
+        scan = Scan.from_raw(
+            np.asarray(msg.ranges),
+            msg.angle_min,
+            msg.angle_increment,
+            msg.range_min,
+            msg.range_max,
+        )
         t0 = time.perf_counter()
         pose = self.reg.propose(scan)
         self.times.append(1000 * (time.perf_counter() - t0))
@@ -53,6 +65,11 @@ class PoseRegressorNode(LabNode):
 
     def _report(self) -> None:
         if self.times:
-            self.diagnostics.publish({"inference_ms_mean": float(np.mean(self.times[-50:])),
-                                      "inference_ms_max": float(np.max(self.times[-50:]))},
-                                     message="CPU inference per scan", log=False)
+            self.diagnostics.publish(
+                {
+                    "inference_ms_mean": float(np.mean(self.times[-50:])),
+                    "inference_ms_max": float(np.max(self.times[-50:])),
+                },
+                message="CPU inference per scan",
+                log=False,
+            )

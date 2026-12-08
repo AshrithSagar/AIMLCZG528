@@ -36,7 +36,11 @@ class PlanResult:
 
     @property
     def length(self) -> float:
-        return float(np.sum(np.linalg.norm(np.diff(self.path, axis=0), axis=1))) if len(self.path) > 1 else 0.0
+        return (
+            float(np.sum(np.linalg.norm(np.diff(self.path, axis=0), axis=1)))
+            if len(self.path) > 1
+            else 0.0
+        )
 
 
 class Planner(ABC):
@@ -51,9 +55,13 @@ class Planner(ABC):
         self.escape_cells: frozenset[Cell] = frozenset()
 
     @abstractmethod
-    def plan(self, start: tuple[float, float], goal: tuple[float, float]) -> PlanResult: ...
+    def plan(
+        self, start: tuple[float, float], goal: tuple[float, float]
+    ) -> PlanResult: ...
 
-    def replan(self, start: tuple[float, float], goal: tuple[float, float], changed: set[Cell]) -> PlanResult:
+    def replan(
+        self, start: tuple[float, float], goal: tuple[float, float], changed: set[Cell]
+    ) -> PlanResult:
         """After obstacles moved. Default: plan from scratch (A*, GA override with smarter behaviour)."""
         return self.plan(start, goal)
 
@@ -78,9 +86,14 @@ class Planner(ABC):
         """Update the cleared zone around the robot; returns every cell whose passability changed."""
         g = self.grid
         n = int(math.ceil(self.ESCAPE_RADIUS / g.res))
-        new = {(r, c) for r in range(start[0] - n, start[0] + n + 1) for c in range(start[1] - n, start[1] + n + 1)
-               if g.in_bounds((r, c)) and math.hypot(r - start[0], c - start[1]) * g.res <= self.ESCAPE_RADIUS
-               and not g.static_lethal[r, c]} | {start}
+        new = {
+            (r, c)
+            for r in range(start[0] - n, start[0] + n + 1)
+            for c in range(start[1] - n, start[1] + n + 1)
+            if g.in_bounds((r, c))
+            and math.hypot(r - start[0], c - start[1]) * g.res <= self.ESCAPE_RADIUS
+            and not g.static_lethal[r, c]
+        } | {start}
         changed = set(self.escape_cells) ^ new
         self.escape, self.escape_cells = start, frozenset(new)
         return changed | {start}
@@ -90,7 +103,9 @@ class Planner(ABC):
 
     def _cell_cost(self, c: Cell) -> float:
         g = self.grid
-        return g.cost[c] * (self.ESCAPE_PENALTY if (g.lethal[c] and c != self.escape) else 1.0)
+        return g.cost[c] * (
+            self.ESCAPE_PENALTY if (g.lethal[c] and c != self.escape) else 1.0
+        )
 
     def _edge(self, a: Cell, b: Cell, step: float) -> float:
         g = self.grid
@@ -98,7 +113,9 @@ class Planner(ABC):
             return INF
         return step * g.res * 0.5 * (self._cell_cost(a) + self._cell_cost(b))
 
-    def _cells_to_path(self, cells: list[Cell], start: tuple[float, float], goal: tuple[float, float]) -> FloatArray:
+    def _cells_to_path(
+        self, cells: list[Cell], start: tuple[float, float], goal: tuple[float, float]
+    ) -> FloatArray:
         pts = [start] + [self.grid.to_world(c) for c in cells[1:-1]] + [goal]
         return np.asarray(pts, dtype=np.float64)
 
@@ -115,7 +132,9 @@ class AStarPlanner(Planner):
         g = self.grid
         s, t = g.to_cell(*start), g.to_cell(*goal)
         if not (g.in_bounds(s) and g.is_free(t)):
-            return PlanResult(False, np.zeros((0, 2)), ms=1000 * (time.perf_counter() - t0))
+            return PlanResult(
+                False, np.zeros((0, 2)), ms=1000 * (time.perf_counter() - t0)
+            )
         self._set_escape(s)
         cost = {s: 0.0}
         parent: dict[Cell, Cell] = {}
@@ -145,7 +164,9 @@ class AStarPlanner(Planner):
         while cells[-1] != s:
             cells.append(parent[cells[-1]])
         cells.reverse()
-        return PlanResult(True, self._cells_to_path(cells, start, goal), cost[t], len(closed), ms)
+        return PlanResult(
+            True, self._cells_to_path(cells, start, goal), cost[t], len(closed), ms
+        )
 
 
 class DStarLitePlanner(Planner):
@@ -179,7 +200,9 @@ class DStarLitePlanner(Planner):
         g = self.grid
         s, t = g.to_cell(*start), g.to_cell(*goal)
         if not (g.in_bounds(s) and g.is_free(t)):
-            return PlanResult(False, np.zeros((0, 2)), ms=1000 * (time.perf_counter() - t0))
+            return PlanResult(
+                False, np.zeros((0, 2)), ms=1000 * (time.perf_counter() - t0)
+            )
         self.reset()
         self._set_escape(s)
         self._goal, self.start, self.last = t, s, s
@@ -187,15 +210,21 @@ class DStarLitePlanner(Planner):
         self._push(t)
         return self._solve(start, goal, t0)
 
-    def replan(self, start: tuple[float, float], goal: tuple[float, float], changed: set[Cell]) -> PlanResult:
+    def replan(
+        self, start: tuple[float, float], goal: tuple[float, float], changed: set[Cell]
+    ) -> PlanResult:
         t0 = time.perf_counter()
         g = self.grid
         s, t = g.to_cell(*start), g.to_cell(*goal)
         if self._goal != t or self.start is None:
             return self.plan(start, goal)
         if not g.in_bounds(s):
-            return PlanResult(False, np.zeros((0, 2)), ms=1000 * (time.perf_counter() - t0))
-        changed = set(changed) | self._set_escape(s)  # moving the cleared zone changes edge costs too
+            return PlanResult(
+                False, np.zeros((0, 2)), ms=1000 * (time.perf_counter() - t0)
+            )
+        changed = set(changed) | self._set_escape(
+            s
+        )  # moving the cleared zone changes edge costs too
         self.start = s
         self.km += self._h(self.last, s)  # type: ignore[arg-type]
         self.last = s
@@ -223,7 +252,10 @@ class DStarLitePlanner(Planner):
     def _key(self, u: Cell) -> tuple[float, float]:
         m = min(self.gv.get(u, INF), self.rhs.get(u, INF))
         k1 = m + self._h(self.start, u) + self.km  # type: ignore[arg-type]
-        return (round(k1, self.KEY_DECIMALS) if k1 != INF else INF, round(m, self.KEY_DECIMALS) if m != INF else INF)
+        return (
+            round(k1, self.KEY_DECIMALS) if k1 != INF else INF,
+            round(m, self.KEY_DECIMALS) if m != INF else INF,
+        )
 
     def _push(self, u: Cell) -> None:
         k = self._key(u)
@@ -247,7 +279,9 @@ class DStarLitePlanner(Planner):
 
     def _update_vertex(self, u: Cell) -> None:
         if u != self._goal:
-            self.rhs[u] = min((c + self.gv.get(v, INF) for v, c in self._succ(u)), default=INF)
+            self.rhs[u] = min(
+                (c + self.gv.get(v, INF) for v, c in self._succ(u)), default=INF
+            )
         self.inq.pop(u, None)
         if self.gv.get(u, INF) != self.rhs.get(u, INF):
             self._push(u)
@@ -258,7 +292,9 @@ class DStarLitePlanner(Planner):
             k_old, u = self._top()
             if u is None:
                 return
-            if not (k_old < self._key(s) or self.rhs.get(s, INF) != self.gv.get(s, INF)):  # type: ignore[arg-type]
+            if not (
+                k_old < self._key(s) or self.rhs.get(s, INF) != self.gv.get(s, INF)
+            ):  # type: ignore[arg-type]
                 return
             heapq.heappop(self.heap)
             del self.inq[u]
@@ -268,7 +304,9 @@ class DStarLitePlanner(Planner):
                 self._push(u)
             elif self.gv.get(u, INF) > self.rhs.get(u, INF):
                 self.gv[u] = self.rhs[u]
-                for v, _ in self._succ(u):  # predecessors == successors on an undirected grid
+                for v, _ in self._succ(
+                    u
+                ):  # predecessors == successors on an undirected grid
                     self._update_vertex(v)
             else:
                 self.gv[u] = INF
@@ -276,18 +314,29 @@ class DStarLitePlanner(Planner):
                 for v, _ in self._succ(u):
                     self._update_vertex(v)
 
-    def _solve(self, start: tuple[float, float], goal: tuple[float, float], t0: float) -> PlanResult:
+    def _solve(
+        self, start: tuple[float, float], goal: tuple[float, float], t0: float
+    ) -> PlanResult:
         self._compute()
         s = self.start
         cost = self.gv.get(s, INF)  # type: ignore[arg-type]
         if cost == INF:
-            return PlanResult(False, np.zeros((0, 2)), expanded=self.expanded, ms=1000 * (time.perf_counter() - t0))
+            return PlanResult(
+                False,
+                np.zeros((0, 2)),
+                expanded=self.expanded,
+                ms=1000 * (time.perf_counter() - t0),
+            )
         cells, seen = [s], {s}
         while cells[-1] != self._goal and len(cells) < self.grid.rows * self.grid.cols:
-            nxt = min(self._succ(cells[-1]), key=lambda vc: vc[1] + self.gv.get(vc[0], INF))[0]
+            nxt = min(
+                self._succ(cells[-1]), key=lambda vc: vc[1] + self.gv.get(vc[0], INF)
+            )[0]
             if nxt in seen:
                 break
             cells.append(nxt)
             seen.add(nxt)
         ms = 1000 * (time.perf_counter() - t0)
-        return PlanResult(True, self._cells_to_path(cells, start, goal), cost, self.expanded, ms)  # type: ignore[arg-type]
+        return PlanResult(
+            True, self._cells_to_path(cells, start, goal), cost, self.expanded, ms
+        )  # type: ignore[arg-type]

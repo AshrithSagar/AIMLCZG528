@@ -29,14 +29,17 @@ setup(
     maintainer="Ashrith Sagar",
     maintainer_email="ashrithy@wilp.bits-pilani.ac.in",
     description="RGB-D visual SLAM in ROS 2 with optional deep learning: SuperPoint + LightGlue matching, "
-                "DINOv2 loop detection, learned monocular depth; PnP odometry, pose-graph optimisation, "
-                "TUM ATE/RPE evaluation.",
+    "DINOv2 loop detection, learned monocular depth; PnP odometry, pose-graph optimisation, "
+    "TUM ATE/RPE evaluation.",
     license="MIT",
     tests_require=["pytest"],
     entry_points={
         "console_scripts": [
             # Each node class exposes a `main` classmethod (no free-floating functions).
-            *(f"{exe} = {package_name}.ros.{mod_cls}.main" for exe, mod_cls in NODES.items()),
+            *(
+                f"{exe} = {package_name}.ros.{mod_cls}.main"
+                for exe, mod_cls in NODES.items()
+            ),
             f"vslam_benchmark = {package_name}.benchmark:BenchmarkApp.main",
             f"export_synthetic = {package_name}.benchmark:ExportApp.main",
             f"vslam_score = {package_name}.apps:ScoreApp.main",

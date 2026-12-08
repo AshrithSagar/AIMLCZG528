@@ -30,14 +30,16 @@ class PathFollowerNode(LabNode):
     def __init__(self) -> None:
         super().__init__("path_follower_node")
         d = FollowerConfig()
-        self.follower = PurePursuit(FollowerConfig(
-            lookahead=self.param("lookahead", d.lookahead),
-            max_speed=self.param("max_speed", d.max_speed),
-            max_turn=self.param("max_turn", d.max_turn),
-            goal_tolerance=self.param("goal_tolerance", d.goal_tolerance),
-            stop_distance=self.param("stop_distance", d.stop_distance),
-            stop_cone_deg=self.param("stop_cone_deg", d.stop_cone_deg),
-        ))
+        self.follower = PurePursuit(
+            FollowerConfig(
+                lookahead=self.param("lookahead", d.lookahead),
+                max_speed=self.param("max_speed", d.max_speed),
+                max_turn=self.param("max_turn", d.max_turn),
+                goal_tolerance=self.param("goal_tolerance", d.goal_tolerance),
+                stop_distance=self.param("stop_distance", d.stop_distance),
+                stop_cone_deg=self.param("stop_cone_deg", d.stop_cone_deg),
+            )
+        )
         self.base_frame = self.param("base_frame", self.BASE_FRAME)
         self.obstacles = np.zeros((0, 2))
         self.stopped = False
@@ -51,14 +53,20 @@ class PathFollowerNode(LabNode):
         self.create_timer(1.0 / self.param("rate_hz", 20.0), self._control)
 
     def _on_plan(self, msg: Path) -> None:
-        self.follower.set_path(np.array([[p.pose.position.x, p.pose.position.y] for p in msg.poses]).reshape(-1, 2))
+        self.follower.set_path(
+            np.array(
+                [[p.pose.position.x, p.pose.position.y] for p in msg.poses]
+            ).reshape(-1, 2)
+        )
 
     def _on_obstacles(self, msg: PoseArray) -> None:
         self.obstacles = PlanningConv.points(msg)
 
     def _pose(self) -> Pose2D | None:
         try:
-            tf = self.tf_buffer.lookup_transform(self.MAP_FRAME, self.base_frame, Time())
+            tf = self.tf_buffer.lookup_transform(
+                self.MAP_FRAME, self.base_frame, Time()
+            )
         except TransformException:
             return None
         t = tf.transform
@@ -72,7 +80,8 @@ class PathFollowerNode(LabNode):
         if stopped != self.stopped:
             self.stopped = stopped
             (self.get_logger().warn if stopped else self.get_logger().info)(
-                "safety stop: person ahead" if stopped else "path clear, resuming")
+                "safety stop: person ahead" if stopped else "path clear, resuming"
+            )
         cmd = Twist()
         cmd.linear.x, cmd.angular.z = float(v), float(w)
         self.cmd_pub.publish(cmd)

@@ -32,7 +32,9 @@ class TorchRuntime:
     def __init__(self, device: str = "cpu") -> None:
         self.torch = self.require("torch")
         self.requested = device
-        self.device = device if device == "cpu" or self.torch.cuda.is_available() else "cpu"
+        self.device = (
+            device if device == "cpu" or self.torch.cuda.is_available() else "cpu"
+        )
 
     @property
     def fell_back(self) -> bool:

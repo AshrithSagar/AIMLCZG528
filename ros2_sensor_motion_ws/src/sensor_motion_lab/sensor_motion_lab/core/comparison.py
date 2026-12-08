@@ -24,7 +24,12 @@ import numpy as np
 
 from .features import LineExtractor, LineExtractorParams, LineFeature
 from .geometry import FloatArray
-from .sensing import BeamModelParams, BeamRangeFinderModel, LikelihoodFieldModel, LikelihoodFieldParams
+from .sensing import (
+    BeamModelParams,
+    BeamRangeFinderModel,
+    LikelihoodFieldModel,
+    LikelihoodFieldParams,
+)
 from .world import Box, GridRasterizer, WorldSpec
 
 
@@ -48,7 +53,11 @@ class AisleScenario:
 
     @property
     def label(self) -> str:
-        return "B: person blocks the centre beam" if self.person_range else "A: clear aisle"
+        return (
+            "B: person blocks the centre beam"
+            if self.person_range
+            else "A: clear aisle"
+        )
 
     @property
     def angles(self) -> FloatArray:
@@ -60,7 +69,9 @@ class AisleScenario:
 
     @property
     def endpoints(self) -> FloatArray:
-        return np.column_stack((self.z * np.cos(self.angles), self.z * np.sin(self.angles)))
+        return np.column_stack(
+            (self.z * np.cos(self.angles), self.z * np.sin(self.angles))
+        )
 
     @property
     def z_star(self) -> FloatArray:
@@ -75,11 +86,26 @@ class AisleScenario:
     def world(self) -> WorldSpec:
         """The scenario as a world.yaml-style spec (for /map and RViz): the wall plus two storage racks."""
         t = 0.1
-        return WorldSpec("cs3_aisle", 12.0, 8.0, 0.1, 0.5, (
-            Box("aisle_wall", self.wall_x + t / 2, 0.0, t, 4.0, 1.0, (0.3, 0.3, 0.3, 1.0)),
-            Box("rack_3", 2.5, 1.6, 3.0, 0.4, 1.0, (0.85, 0.55, 0.2, 1.0)),
-            Box("rack_4", 2.5, -1.6, 3.0, 0.4, 1.0, (0.85, 0.55, 0.2, 1.0)),
-        ))
+        return WorldSpec(
+            "cs3_aisle",
+            12.0,
+            8.0,
+            0.1,
+            0.5,
+            (
+                Box(
+                    "aisle_wall",
+                    self.wall_x + t / 2,
+                    0.0,
+                    t,
+                    4.0,
+                    1.0,
+                    (0.3, 0.3, 0.3, 1.0),
+                ),
+                Box("rack_3", 2.5, 1.6, 3.0, 0.4, 1.0, (0.85, 0.55, 0.2, 1.0)),
+                Box("rack_4", 2.5, -1.6, 3.0, 0.4, 1.0, (0.85, 0.55, 0.2, 1.0)),
+            ),
+        )
 
 
 @dataclass
@@ -95,50 +121,91 @@ class ModelScore:
 
 class FourModelComparison:
     # Mixture weights used on the CS-3 Case B slide (recovered from its numbers; they reproduce every digit).
-    BEAM = BeamModelParams(z_hit=0.85, z_short=0.10, z_max=0.0, z_rand=0.05, sigma_hit=0.10, lambda_short=1.0)
-    FIELD = LikelihoodFieldParams(z_hit=0.95, z_rand=0.05, sigma_hit=0.10, max_dist=10.0)
+    BEAM = BeamModelParams(
+        z_hit=0.85,
+        z_short=0.10,
+        z_max=0.0,
+        z_rand=0.05,
+        sigma_hit=0.10,
+        lambda_short=1.0,
+    )
+    FIELD = LikelihoodFieldParams(
+        z_hit=0.95, z_rand=0.05, sigma_hit=0.10, max_dist=10.0
+    )
 
     def __init__(self, scenario: AisleScenario) -> None:
         self.s = scenario
         grid = GridRasterizer(0.05).rasterize(scenario.world())
-        self.beam = BeamRangeFinderModel(grid, replace(self.BEAM, sigma_hit=scenario.sigma), scenario.z_max)
-        self.field = LikelihoodFieldModel(grid, replace(self.FIELD, sigma_hit=scenario.sigma), scenario.z_max)
-        self.extractor = LineExtractor(LineExtractorParams(dist_tol=scenario.sigma, min_points=2, max_lines=1))
+        self.beam = BeamRangeFinderModel(
+            grid, replace(self.BEAM, sigma_hit=scenario.sigma), scenario.z_max
+        )
+        self.field = LikelihoodFieldModel(
+            grid, replace(self.FIELD, sigma_hit=scenario.sigma), scenario.z_max
+        )
+        self.extractor = LineExtractor(
+            LineExtractorParams(dist_tol=scenario.sigma, min_points=2, max_lines=1)
+        )
 
     def kernel(self, e: FloatArray) -> FloatArray:
-        return np.exp(-np.asarray(e) ** 2 / (2 * self.s.sigma**2))
+        return np.exp(-(np.asarray(e) ** 2) / (2 * self.s.sigma**2))
 
     def all(self) -> list[ModelScore]:
-        return [self.beam_model(), self.likelihood_field(), self.correlation(), self.feature()]
+        return [
+            self.beam_model(),
+            self.likelihood_field(),
+            self.correlation(),
+            self.feature(),
+        ]
 
     # ----- 1. beam: ray-cast, then compare lengths --------------------------------
     def beam_model(self) -> ModelScore:
         e = self.s.z - self.s.z_star
         k = self.kernel(e)
         dens = self.beam.density(self.s.z, self.s.z_star)
-        return ModelScore("beam", "how long should this ray be?", list(k), float(np.prod(k)), list(dens),
-                          float(np.prod(dens)), "a short return is explained by p_short (people in front of walls)")
+        return ModelScore(
+            "beam",
+            "how long should this ray be?",
+            list(k),
+            float(np.prod(k)),
+            list(dens),
+            float(np.prod(dens)),
+            "a short return is explained by p_short (people in front of walls)",
+        )
 
     # ----- 2. likelihood field: project, then measure distance --------------------
     def likelihood_field(self) -> ModelScore:
         d = self.s.endpoint_distances
         k = self.kernel(d)
         dens = self.field.endpoint_density(d)
-        return ModelScore("likelihood_field", "how far is this endpoint from the wall?", list(k), float(np.prod(k)),
-                          list(dens), float(np.prod(dens)), "no notion of 'short': a blocked beam only hits the z_rand floor")
+        return ModelScore(
+            "likelihood_field",
+            "how far is this endpoint from the wall?",
+            list(k),
+            float(np.prod(k)),
+            list(dens),
+            float(np.prod(dens)),
+            "no notion of 'short': a blocked beam only hits the z_rand floor",
+        )
 
     # ----- 3. correlation: overlap of scan cells with map cells -------------------
     def correlation(self) -> ModelScore:
         overlap = self.overlap(0.0)
         shifts = {dx: self.overlap(dx) for dx in (-self.s.cell, 0.0, self.s.cell)}
         best = max(shifts, key=shifts.get)
-        return ModelScore("correlation", "how many scan cells land on wall cells?", kernel=overlap, density=shifts[best],
-                          note=f"overlap {overlap:.1%} at the pose; best {shifts[best]:.1%} at dx = {best:+.2f} m")
+        return ModelScore(
+            "correlation",
+            "how many scan cells land on wall cells?",
+            kernel=overlap,
+            density=shifts[best],
+            note=f"overlap {overlap:.1%} at the pose; best {shifts[best]:.1%} at dx = {best:+.2f} m",
+        )
 
     EPS = 1e-9  # 5.1 / 0.1 is 50.999... in floating point; the cell is 51
 
     def scan_cells(self, dx: float = 0.0) -> FloatArray:
-        return np.floor((self.s.endpoints[:, 0] + dx) / self.s.cell + self.EPS).astype(int)
+        return np.floor((self.s.endpoints[:, 0] + dx) / self.s.cell + self.EPS).astype(
+            int
+        )
 
     @property
     def wall_cell(self) -> int:
@@ -168,19 +235,34 @@ class FourModelComparison:
         d_rho = abs(self.s.wall_x - line.rho)
         k = float(self.kernel(d_rho))
         blind_k = float(self.kernel(self.s.wall_x - blind.rho))
-        return ModelScore("feature", "does the fitted wall match the map wall?", [k], k, note=(
-            f"rho_hat = {line.rho:.3f} m from {line.support} of {len(self.s.ranges)} endpoints, d_rho = {d_rho:.3f} m"
-            f" (blind fit through all: rho = {blind.rho:.3f} m, score {blind_k:.3g})"))
+        return ModelScore(
+            "feature",
+            "does the fitted wall match the map wall?",
+            [k],
+            k,
+            note=(
+                f"rho_hat = {line.rho:.3f} m from {line.support} of {len(self.s.ranges)} endpoints, d_rho = {d_rho:.3f} m"
+                f" (blind fit through all: rho = {blind.rho:.3f} m, score {blind_k:.3g})"
+            ),
+        )
 
     # ----- report -----------------------------------------------------------------
     def scores(self) -> dict[str, float]:
         """The headline score per model (density for beam / likelihood field, overlap, feature kernel)."""
-        return {m.model: (m.density if m.model in ("beam", "likelihood_field") else m.kernel) for m in self.all()}
+        return {
+            m.model: (
+                m.density if m.model in ("beam", "likelihood_field") else m.kernel
+            )
+            for m in self.all()
+        }
 
     def short_lines(self, clear: FourModelComparison | None = None) -> list[str]:
         ref = clear.scores() if clear else {}
-        return [f"{k:<17}{v:9.4g}" + (f"  ({100 * v / ref[k]:5.2f} % of clear)" if ref.get(k) else "")
-                for k, v in self.scores().items()]
+        return [
+            f"{k:<17}{v:9.4g}"
+            + (f"  ({100 * v / ref[k]:5.2f} % of clear)" if ref.get(k) else "")
+            for k, v in self.scores().items()
+        ]
 
     def lines(self, clear: FourModelComparison | None = None) -> list[str]:
         """One line per model; with `clear`, each score is also compared with its own clear-aisle score."""
@@ -189,12 +271,20 @@ class FourModelComparison:
             main = m.density if m.model in ("beam", "likelihood_field") else m.kernel
             text = f"{m.model:<17} {main:9.4g}"
             if ref is not None:
-                ref_main = ref.density if m.model in ("beam", "likelihood_field") else ref.kernel
-                text += f"   ({100 * main / ref_main:5.2f} % of clear)" if ref_main else ""
+                ref_main = (
+                    ref.density
+                    if m.model in ("beam", "likelihood_field")
+                    else ref.kernel
+                )
+                text += (
+                    f"   ({100 * main / ref_main:5.2f} % of clear)" if ref_main else ""
+                )
             out.append(f"{text}   {m.note}")
         return out
 
     def table(self, clear: FourModelComparison | None = None) -> str:
-        head = [f"Case {self.s.label}: ranges {self.s.ranges} m, sigma {self.s.sigma} m",
-                "score = mixture density product (beam, likelihood field), overlap (correlation), kernel (feature)"]
+        head = [
+            f"Case {self.s.label}: ranges {self.s.ranges} m, sigma {self.s.sigma} m",
+            "score = mixture density product (beam, likelihood field), overlap (correlation), kernel (feature)",
+        ]
         return "\n".join(head + self.lines(clear))

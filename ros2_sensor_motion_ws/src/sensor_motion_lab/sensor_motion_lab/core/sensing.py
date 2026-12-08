@@ -38,8 +38,14 @@ class Scan:
     range_max: float
 
     @classmethod
-    def from_raw(cls, ranges: FloatArray, angle_min: float, angle_increment: float,
-                 range_min: float, range_max: float) -> Scan:
+    def from_raw(
+        cls,
+        ranges: FloatArray,
+        angle_min: float,
+        angle_increment: float,
+        range_min: float,
+        range_max: float,
+    ) -> Scan:
         r = np.asarray(ranges, dtype=np.float64).copy()
         r[~np.isfinite(r)] = range_max
         r = np.clip(r, 0.0, range_max)
@@ -70,10 +76,19 @@ class BeamModelParams:
     @classmethod
     def realistic_lidar(cls) -> BeamModelParams:
         """A 'real-world-ish' generative setting for noise injection (mostly hits)."""
-        return cls(z_hit=0.90, z_short=0.05, z_max=0.02, z_rand=0.03, sigma_hit=0.02, lambda_short=1.0)
+        return cls(
+            z_hit=0.90,
+            z_short=0.05,
+            z_max=0.02,
+            z_rand=0.03,
+            sigma_hit=0.02,
+            lambda_short=1.0,
+        )
 
     def weights(self) -> FloatArray:
-        w = np.array([self.z_hit, self.z_short, self.z_max, self.z_rand], dtype=np.float64)
+        w = np.array(
+            [self.z_hit, self.z_short, self.z_max, self.z_rand], dtype=np.float64
+        )
         return w / w.sum()
 
 
@@ -92,7 +107,9 @@ class LikelihoodFieldParams:
 class RangeSensorModel(ABC):
     """Common interface: log p(z | x, m) for a batch of robot poses."""
 
-    def __init__(self, grid: GridMap, max_beams: int = 60, mount: Pose2D | None = None) -> None:
+    def __init__(
+        self, grid: GridMap, max_beams: int = 60, mount: Pose2D | None = None
+    ) -> None:
         self.grid = grid
         self.max_beams = max_beams
         self.mount = mount or Pose2D()
@@ -126,8 +143,14 @@ class BeamRangeFinderModel(RangeSensorModel):
 
     MAX_TOL: float = 1e-3
 
-    def __init__(self, grid: GridMap, params: BeamModelParams, range_max: float,
-                 max_beams: int = 60, mount: Pose2D | None = None) -> None:
+    def __init__(
+        self,
+        grid: GridMap,
+        params: BeamModelParams,
+        range_max: float,
+        max_beams: int = 60,
+        mount: Pose2D | None = None,
+    ) -> None:
         super().__init__(grid, max_beams, mount)
         self.params = params
         self.range_max = range_max
@@ -142,23 +165,41 @@ class BeamRangeFinderModel(RangeSensorModel):
         """Stacked (4, ...) array: p_hit, p_short, p_max, p_rand."""
         p, zmax = self.params, self.range_max
         sig = p.sigma_hit
-        z, z_star = np.broadcast_arrays(np.asarray(z, dtype=np.float64), np.asarray(z_star, dtype=np.float64))
+        z, z_star = np.broadcast_arrays(
+            np.asarray(z, dtype=np.float64), np.asarray(z_star, dtype=np.float64)
+        )
         # p_hit: Gaussian truncated to [0, zmax]
         norm_cdf = 0.5 * (
-            _ERF((zmax - z_star) / (sig * math.sqrt(2))) - _ERF((0.0 - z_star) / (sig * math.sqrt(2)))
+            _ERF((zmax - z_star) / (sig * math.sqrt(2)))
+            - _ERF((0.0 - z_star) / (sig * math.sqrt(2)))
         )
-        p_hit = np.exp(-0.5 * ((z - z_star) / sig) ** 2) / (sig * math.sqrt(2 * math.pi))
-        p_hit = np.where((z >= 0) & (z <= zmax), p_hit / np.maximum(norm_cdf, 1e-12), 0.0)
+        p_hit = np.exp(-0.5 * ((z - z_star) / sig) ** 2) / (
+            sig * math.sqrt(2 * math.pi)
+        )
+        p_hit = np.where(
+            (z >= 0) & (z <= zmax), p_hit / np.maximum(norm_cdf, 1e-12), 0.0
+        )
         # p_short: truncated exponential on [0, z*]
         eta = 1.0 / np.maximum(1.0 - np.exp(-p.lambda_short * z_star), 1e-12)
-        p_short = np.where((z >= 0) & (z <= z_star), eta * p.lambda_short * np.exp(-p.lambda_short * z), 0.0)
+        p_short = np.where(
+            (z >= 0) & (z <= z_star),
+            eta * p.lambda_short * np.exp(-p.lambda_short * z),
+            0.0,
+        )
         # p_max: point mass at zmax ; p_rand: uniform
         p_max = (z >= zmax - self.MAX_TOL).astype(np.float64)
         p_rand = np.where((z >= 0) & (z < zmax), 1.0 / zmax, 0.0)
         return np.stack((p_hit, p_short, p_max, p_rand))
 
     def density(self, z: FloatArray, z_star: FloatArray) -> FloatArray:
-        w = np.array([self.params.z_hit, self.params.z_short, self.params.z_max, self.params.z_rand])
+        w = np.array(
+            [
+                self.params.z_hit,
+                self.params.z_short,
+                self.params.z_max,
+                self.params.z_rand,
+            ]
+        )
         comps = self.component_densities(z, z_star)
         return np.tensordot(w, comps, axes=1)
 
@@ -175,11 +216,15 @@ class BeamRangeFinderModel(RangeSensorModel):
         comp = rng.choice(4, size=flat.size, p=p.weights())
         out = np.empty_like(flat)
         hit = comp == 0
-        out[hit] = np.clip(flat[hit] + rng.normal(0.0, p.sigma_hit, hit.sum()), 0.0, zmax)
+        out[hit] = np.clip(
+            flat[hit] + rng.normal(0.0, p.sigma_hit, hit.sum()), 0.0, zmax
+        )
         short = comp == 1
         u = rng.random(short.sum())
         zs = flat[short]
-        out[short] = -np.log(1.0 - u * (1.0 - np.exp(-p.lambda_short * zs))) / p.lambda_short
+        out[short] = (
+            -np.log(1.0 - u * (1.0 - np.exp(-p.lambda_short * zs))) / p.lambda_short
+        )
         out[comp == 2] = zmax
         rnd = comp == 3
         out[rnd] = rng.uniform(0.0, zmax, rnd.sum())
@@ -189,8 +234,14 @@ class BeamRangeFinderModel(RangeSensorModel):
 class LikelihoodFieldModel(RangeSensorModel):
     """End-point model: only a distance-field lookup per beam (cheap, smooth)."""
 
-    def __init__(self, grid: GridMap, params: LikelihoodFieldParams, range_max: float,
-                 max_beams: int = 60, mount: Pose2D | None = None) -> None:
+    def __init__(
+        self,
+        grid: GridMap,
+        params: LikelihoodFieldParams,
+        range_max: float,
+        max_beams: int = 60,
+        mount: Pose2D | None = None,
+    ) -> None:
         super().__init__(grid, max_beams, mount)
         self.params = params
         self.range_max = range_max
@@ -213,14 +264,20 @@ class LikelihoodFieldModel(RangeSensorModel):
     def endpoint_density(self, d: FloatArray) -> FloatArray:
         """p(z | x, m) of one endpoint at distance d from the nearest obstacle: z_hit N(d; 0, σ) + z_rand / z_max."""
         p = self.params
-        p_hit = np.exp(-0.5 * (np.asarray(d) / p.sigma_hit) ** 2) / (p.sigma_hit * math.sqrt(2 * math.pi))
+        p_hit = np.exp(-0.5 * (np.asarray(d) / p.sigma_hit) ** 2) / (
+            p.sigma_hit * math.sqrt(2 * math.pi)
+        )
         return p.z_hit * p_hit + p.z_rand / self.range_max
 
 
 @dataclass(frozen=True, slots=True)
 class CorrelationParams:
-    sigma: float = 0.1                                 # smoothing of the global map (m)
-    free_fractions: tuple[float, ...] = (0.25, 0.5, 0.75)  # where along each beam to sample free space
+    sigma: float = 0.1  # smoothing of the global map (m)
+    free_fractions: tuple[float, ...] = (
+        0.25,
+        0.5,
+        0.75,
+    )  # where along each beam to sample free space
 
 
 class CorrelationModel(RangeSensorModel):
@@ -233,8 +290,14 @@ class CorrelationModel(RangeSensorModel):
 
     EPS: float = 1e-6
 
-    def __init__(self, grid: GridMap, params: CorrelationParams, range_max: float,
-                 max_beams: int = 60, mount: Pose2D | None = None) -> None:
+    def __init__(
+        self,
+        grid: GridMap,
+        params: CorrelationParams,
+        range_max: float,
+        max_beams: int = 60,
+        mount: Pose2D | None = None,
+    ) -> None:
         super().__init__(grid, max_beams, mount)
         self.params = params
         self.range_max = range_max
@@ -280,9 +343,17 @@ class FeatureBasedModel(RangeSensorModel):
         p(z | x, m) ∝ Π_i exp(-d_i² / 2)        (rejected features get the gate's value)
     """
 
-    def __init__(self, grid: GridMap, world: WorldSpec, params: FeatureModelParams, range_max: float,
-                 mount: Pose2D | None = None) -> None:
-        super().__init__(grid, max_beams=1_000_000, mount=mount)  # extraction wants every beam
+    def __init__(
+        self,
+        grid: GridMap,
+        world: WorldSpec,
+        params: FeatureModelParams,
+        range_max: float,
+        mount: Pose2D | None = None,
+    ) -> None:
+        super().__init__(
+            grid, max_beams=1_000_000, mount=mount
+        )  # extraction wants every beam
         self.params = params
         self.range_max = range_max
         self.line_map = LineMap.from_world(world)
@@ -301,12 +372,16 @@ class FeatureBasedModel(RangeSensorModel):
         """d² from one observed line to every map line predicted at each pose: (N, M)."""
         p = self.params
         rho_hat, alpha_hat = self.line_map.in_sensor_frame(poses)
-        return ((rho - rho_hat) / p.sigma_rho) ** 2 + (Angle.wrap_array(alpha - alpha_hat) / p.sigma_alpha) ** 2
+        return ((rho - rho_hat) / p.sigma_rho) ** 2 + (
+            Angle.wrap_array(alpha - alpha_hat) / p.sigma_alpha
+        ) ** 2
 
     def _log_likelihood(self, scan: Scan, sensor_poses: FloatArray) -> FloatArray:
         out = np.zeros(len(sensor_poses))
         for f in self.observed_features(scan):
-            d2 = self.mahalanobis(f.rho, f.alpha, sensor_poses).min(axis=1)  # best correspondence per pose
+            d2 = self.mahalanobis(f.rho, f.alpha, sensor_poses).min(
+                axis=1
+            )  # best correspondence per pose
             out += -0.5 * np.minimum(d2, self.params.gate)
         return out
 
@@ -317,19 +392,31 @@ class RangeSensorModelFactory:
     KINDS = ("beam", "likelihood_field", "correlation", "feature")
 
     @classmethod
-    def create(cls, kind: str, grid: GridMap, beam: BeamModelParams, lf: LikelihoodFieldParams,
-               range_max: float, max_beams: int = 60, mount: Pose2D | None = None,
-               world: WorldSpec | None = None) -> RangeSensorModel:
+    def create(
+        cls,
+        kind: str,
+        grid: GridMap,
+        beam: BeamModelParams,
+        lf: LikelihoodFieldParams,
+        range_max: float,
+        max_beams: int = 60,
+        mount: Pose2D | None = None,
+        world: WorldSpec | None = None,
+    ) -> RangeSensorModel:
         if kind == "beam":
             return BeamRangeFinderModel(grid, beam, range_max, max_beams, mount)
         if kind == "likelihood_field":
             return LikelihoodFieldModel(grid, lf, range_max, max_beams, mount)
         if kind == "correlation":
-            return CorrelationModel(grid, CorrelationParams(), range_max, max_beams, mount)
+            return CorrelationModel(
+                grid, CorrelationParams(), range_max, max_beams, mount
+            )
         if kind == "feature":
             if world is None:
                 raise ValueError("the feature model needs the world (its feature map)")
-            return FeatureBasedModel(grid, world, FeatureModelParams(), range_max, mount)
+            return FeatureBasedModel(
+                grid, world, FeatureModelParams(), range_max, mount
+            )
         raise ValueError(f"unknown sensor model '{kind}' (expected one of {cls.KINDS})")
 
 

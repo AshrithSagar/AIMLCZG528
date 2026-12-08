@@ -69,23 +69,39 @@ class LabWorld:
     spec: WorldSpec
 
     @classmethod
-    def load(cls, config_dir: str | Path | None = None, resolution: float = 0.05) -> LabWorld:
+    def load(
+        cls, config_dir: str | Path | None = None, resolution: float = 0.05
+    ) -> LabWorld:
         d = Path(config_dir) if config_dir else W1Assets.config_dir()
         spec = WorldSpec.from_yaml(d / "world.yaml")
-        return cls(GridRasterizer(resolution).rasterize(spec), RobotConfig.from_yaml(d / "robot.yaml"), spec)
+        return cls(
+            GridRasterizer(resolution).rasterize(spec),
+            RobotConfig.from_yaml(d / "robot.yaml"),
+            spec,
+        )
 
 
 class ScenarioRecorder:
-    def __init__(self, world: LabWorld, config: ScenarioConfig = ScenarioConfig()) -> None:
+    def __init__(
+        self, world: LabWorld, config: ScenarioConfig = ScenarioConfig()
+    ) -> None:
         self.world, self.cfg = world, config
 
     def record(self) -> Recording:
         c, li = self.cfg, self.world.robot.lidar
         rng = np.random.default_rng(c.seed)
-        robot = KinematicRobot(DifferentialDrive(self.world.robot.drive), SlipNoise(c.wheel_slip_std), rng)
+        robot = KinematicRobot(
+            DifferentialDrive(self.world.robot.drive), SlipNoise(c.wheel_slip_std), rng
+        )
         lidar = SimulatedLidar(RayCaster(self.world.grid, li.range_max), li, rng)
-        driver = ReactiveAvoidanceController(AvoidanceConfig(forward_speed=0.25, turn_rate=0.8, threshold=0.7,
-                                                             front_sector=math.radians(35)))
+        driver = ReactiveAvoidanceController(
+            AvoidanceConfig(
+                forward_speed=0.25,
+                turn_rate=0.8,
+                threshold=0.7,
+                front_sector=math.radians(35),
+            )
+        )
         rec = Recording()
         every = int(round(1.0 / (c.scan_rate_hz * c.dt)))
         angles = li.angles()
@@ -95,12 +111,18 @@ class ScenarioRecorder:
             t = k * c.dt
             v, w = driver.command(ranges, angles)
             robot.step(v, w, c.dt)
-            if c.kidnap_at_s is not None and rec.kidnap_t is None and t >= c.kidnap_at_s:
+            if (
+                c.kidnap_at_s is not None
+                and rec.kidnap_t is None
+                and t >= c.kidnap_at_s
+            ):
                 rec.kidnap_t, rec.kidnap_to = t, self._far_pose(robot.true_pose, rng)
                 robot.true_pose = rec.kidnap_to
             if k % every == 0:
                 ranges = lidar.measure(robot.true_pose)
-                scan = Scan.from_raw(ranges, li.angle_min, li.angle_increment, li.range_min, li.range_max)
+                scan = Scan.from_raw(
+                    ranges, li.angle_min, li.angle_increment, li.range_min, li.range_max
+                )
                 rec.samples.append(Sample(t, robot.odom_pose, robot.true_pose, scan))
         return rec
 

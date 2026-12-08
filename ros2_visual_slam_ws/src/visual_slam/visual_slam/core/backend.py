@@ -51,21 +51,31 @@ class KeyframeMap:
 
     def sparse_points(self) -> FloatArray:
         """World-frame landmarks: every keyframe's features with valid depth."""
-        pts = [kf.pose.apply(kf.points[kf.valid]) for kf in self.keyframes if kf.valid.any()]
+        pts = [
+            kf.pose.apply(kf.points[kf.valid])
+            for kf in self.keyframes
+            if kf.valid.any()
+        ]
         return np.vstack(pts) if pts else np.zeros((0, 3))
 
-    def dense_points(self, camera: PinholeCamera, stride: int = 8, max_depth: float = 5.0
-                     ) -> tuple[FloatArray, np.ndarray]:
+    def dense_points(
+        self, camera: PinholeCamera, stride: int = 8, max_depth: float = 5.0
+    ) -> tuple[FloatArray, np.ndarray]:
         """Sub-sampled coloured cloud from every keyframe's depth image (for RViz)."""
         out_p, out_c = [], []
         for kf in self.keyframes:
             d = kf.frame.depth[::stride, ::stride]
-            v, u = np.mgrid[0 : kf.frame.depth.shape[0] : stride, 0 : kf.frame.depth.shape[1] : stride]
+            v, u = np.mgrid[
+                0 : kf.frame.depth.shape[0] : stride,
+                0 : kf.frame.depth.shape[1] : stride,
+            ]
             ok = (d > 0.1) & (d < max_depth) & np.isfinite(d)
             if not ok.any():
                 continue
             uv = np.column_stack((u[ok], v[ok])).astype(np.float64)
-            out_p.append(kf.pose.apply(camera.backproject(uv, d[ok].astype(np.float64))))
+            out_p.append(
+                kf.pose.apply(camera.backproject(uv, d[ok].astype(np.float64)))
+            )
             out_c.append(kf.frame.rgb[::stride, ::stride][ok])
         if not out_p:
             return np.zeros((0, 3)), np.zeros((0, 3), np.uint8)
@@ -106,12 +116,19 @@ class LoopDetector:
     propose wrong places but cannot insert a wrong loop on its own.
     """
 
-    def __init__(self, camera: PinholeCamera, matcher: FeatureMatcher, config: LoopConfig,
-                 recognizer: PlaceRecognizer) -> None:
+    def __init__(
+        self,
+        camera: PinholeCamera,
+        matcher: FeatureMatcher,
+        config: LoopConfig,
+        recognizer: PlaceRecognizer,
+    ) -> None:
         self.config = config
         self.matcher = matcher
         self.recognizer = recognizer
-        self.pnp = PnpSolver(camera, reproj_error_px=3.0, iterations=300, min_inliers=config.min_inliers)
+        self.pnp = PnpSolver(
+            camera, reproj_error_px=3.0, iterations=300, min_inliers=config.min_inliers
+        )
         self.queries: list[LoopQuery] = []
 
     def observe(self, kf: Keyframe) -> None:
@@ -125,21 +142,37 @@ class LoopDetector:
             found = self._verify(kf, cand.keyframe, cand.pairs, cand.score)
             if found is not None:
                 break
-        self.queries.append(LoopQuery(kf.id, ranked[0].keyframe.id if ranked else None,
-                                      ranked[0].score if ranked else 0.0, found.edge.i if found else None,
-                                      1000.0 * (time.perf_counter() - t0)))
+        self.queries.append(
+            LoopQuery(
+                kf.id,
+                ranked[0].keyframe.id if ranked else None,
+                ranked[0].score if ranked else 0.0,
+                found.edge.i if found else None,
+                1000.0 * (time.perf_counter() - t0),
+            )
+        )
         return found
 
-    def _verify(self, kf: Keyframe, cand: Keyframe, pairs: np.ndarray | None, score: float) -> LoopCandidate | None:
-        pairs = self.matcher.match(kf.features, cand.features) if pairs is None else pairs
+    def _verify(
+        self, kf: Keyframe, cand: Keyframe, pairs: np.ndarray | None, score: float
+    ) -> LoopCandidate | None:
+        pairs = (
+            self.matcher.match(kf.features, cand.features) if pairs is None else pairs
+        )
         pairs = pairs[cand.valid[pairs[:, 1]]] if len(pairs) else pairs
         if len(pairs) < self.config.min_inliers:
             return None
-        res = self.pnp.solve(cand.points[pairs[:, 1]], kf.features.keypoints[pairs[:, 0]])
+        res = self.pnp.solve(
+            cand.points[pairs[:, 1]], kf.features.keypoints[pairs[:, 0]]
+        )
         if not res.ok:
             return None
         # res.T_cur_ref = T_kf_cand  ->  edge cand -> kf
-        return LoopCandidate(Edge(cand.id, kf.id, res.T_cur_ref.inverse(), loop=True), len(res.inliers), score)
+        return LoopCandidate(
+            Edge(cand.id, kf.id, res.T_cur_ref.inverse(), loop=True),
+            len(res.inliers),
+            score,
+        )
 
 
 class BatchSO3:
@@ -159,8 +192,13 @@ class BatchSO3:
     def log(r: FloatArray) -> FloatArray:
         cos = np.clip((np.trace(r, axis1=1, axis2=2) - 1) / 2, -1, 1)
         theta = np.arccos(cos)
-        v = np.stack((r[:, 2, 1] - r[:, 1, 2], r[:, 0, 2] - r[:, 2, 0], r[:, 1, 0] - r[:, 0, 1]), axis=1)
-        scale = np.where(theta < 1e-8, 0.5, theta / (2 * np.maximum(np.sin(theta), 1e-12)))
+        v = np.stack(
+            (r[:, 2, 1] - r[:, 1, 2], r[:, 0, 2] - r[:, 2, 0], r[:, 1, 0] - r[:, 0, 1]),
+            axis=1,
+        )
+        scale = np.where(
+            theta < 1e-8, 0.5, theta / (2 * np.maximum(np.sin(theta), 1e-12))
+        )
         return v * scale[:, None]
 
 
@@ -171,7 +209,9 @@ class PoseGraphOptimizer:
     Loop edges are what pull the accumulated drift out.
     """
 
-    def __init__(self, rot_weight: float = 10.0, trans_weight: float = 1.0, max_nfev: int = 100) -> None:
+    def __init__(
+        self, rot_weight: float = 10.0, trans_weight: float = 1.0, max_nfev: int = 100
+    ) -> None:
         self.w = np.array([rot_weight] * 3 + [trans_weight] * 3)
         self.max_nfev = max_nfev
         self.last_ms = 0.0
@@ -191,7 +231,12 @@ class PoseGraphOptimizer:
         Rz = np.array([e.T_i_j.rotation for e in edges])
         tz = np.array([e.T_i_j.translation for e in edges])
         R0, t0_ = kfs[0].pose.rotation, kfs[0].pose.translation
-        x0 = np.concatenate([np.concatenate((SO3.log(k.pose.rotation), k.pose.translation)) for k in kfs[1:]])
+        x0 = np.concatenate(
+            [
+                np.concatenate((SO3.log(k.pose.rotation), k.pose.translation))
+                for k in kfs[1:]
+            ]
+        )
 
         def unpack(x: FloatArray) -> tuple[FloatArray, FloatArray]:
             x = x.reshape(-1, 6)
@@ -214,8 +259,15 @@ class PoseGraphOptimizer:
             for node in (e.i, e.j):
                 if node > 0:
                     sparsity[6 * k : 6 * k + 6, 6 * (node - 1) : 6 * node] = 1
-        sol = least_squares(residuals, x0, jac_sparsity=sparsity, method="trf", loss="huber",
-                            f_scale=1.0, max_nfev=self.max_nfev)
+        sol = least_squares(
+            residuals,
+            x0,
+            jac_sparsity=sparsity,
+            method="trf",
+            loss="huber",
+            f_scale=1.0,
+            max_nfev=self.max_nfev,
+        )
         R, t = unpack(sol.x)
         for i in range(1, n):
             kfs[i].pose = SE3(R[i], t[i])

@@ -33,12 +33,18 @@ class CompareLocalizationLaunch:
                 text_offset=-0.7,
                 show_grid=False,  # one set of cells on screen is enough: the ML one
             ),
-            W2Nodes.localizer(sim_time, 3, ml=True, namespace="ml", label="with ML", text_offset=-1.3),
-            W2Nodes.recommender(sim_time, W2Nodes.str_arg(context, "model_path"), namespace="ml"),
+            W2Nodes.localizer(
+                sim_time, 3, ml=True, namespace="ml", label="with ML", text_offset=-1.3
+            ),
+            W2Nodes.recommender(
+                sim_time, W2Nodes.str_arg(context, "model_path"), namespace="ml"
+            ),
             W2Nodes.patrol(sim_time),
         ]
 
 
 def generate_launch_description() -> LaunchDescription:
     fixed = DeclareLaunchArgument("fixed", default_value="3", choices=["3", "5", "7"])
-    return SlipSimulation.launch([fixed], CompareLocalizationLaunch.nodes, W2Nodes.rviz_config("compare.rviz"))
+    return SlipSimulation.launch(
+        [fixed], CompareLocalizationLaunch.nodes, W2Nodes.rviz_config("compare.rviz")
+    )

@@ -37,7 +37,10 @@ class SO3:
         cos = np.clip((np.trace(r) - 1.0) / 2.0, -1.0, 1.0)
         theta = math.acos(cos)
         if theta < 1e-10:
-            return np.array([r[2, 1] - r[1, 2], r[0, 2] - r[2, 0], r[1, 0] - r[0, 1]]) / 2.0
+            return (
+                np.array([r[2, 1] - r[1, 2], r[0, 2] - r[2, 0], r[1, 0] - r[0, 1]])
+                / 2.0
+            )
         if math.pi - theta < 1e-6:  # near pi: use the symmetric part
             m = (r + np.eye(3)) / 2.0
             axis = np.sqrt(np.maximum(np.diag(m), 0.0))
@@ -53,7 +56,12 @@ class SO3:
         tr = np.trace(r)
         if tr > 0:
             s = math.sqrt(tr + 1.0) * 2
-            q = [(r[2, 1] - r[1, 2]) / s, (r[0, 2] - r[2, 0]) / s, (r[1, 0] - r[0, 1]) / s, 0.25 * s]
+            q = [
+                (r[2, 1] - r[1, 2]) / s,
+                (r[0, 2] - r[2, 0]) / s,
+                (r[1, 0] - r[0, 1]) / s,
+                0.25 * s,
+            ]
         else:
             i = int(np.argmax(np.diag(r)))
             j, k = (i + 1) % 3, (i + 2) % 3
@@ -94,7 +102,9 @@ class SE3:
 
     @classmethod
     def from_matrix(cls, m: FloatArray) -> SE3:
-        return cls(np.array(m[:3, :3], dtype=np.float64), np.array(m[:3, 3], dtype=np.float64))
+        return cls(
+            np.array(m[:3, :3], dtype=np.float64), np.array(m[:3, 3], dtype=np.float64)
+        )
 
     @classmethod
     def from_rvec_tvec(cls, rvec: FloatArray, tvec: FloatArray) -> SE3:
@@ -111,7 +121,10 @@ class SE3:
 
     # ----- algebra ---------------------------------------------------------
     def __matmul__(self, other: SE3) -> SE3:
-        return SE3(self.rotation @ other.rotation, self.rotation @ other.translation + self.translation)
+        return SE3(
+            self.rotation @ other.rotation,
+            self.rotation @ other.translation + self.translation,
+        )
 
     def inverse(self) -> SE3:
         rt = self.rotation.T

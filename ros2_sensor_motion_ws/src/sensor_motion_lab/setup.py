@@ -35,7 +35,10 @@ setup(
     entry_points={
         "console_scripts": [
             # Each node class exposes a `main` classmethod (no free-floating functions).
-            *(f"{exe} = {package_name}.ros.{mod_cls}.main" for exe, mod_cls in NODES.items()),
+            *(
+                f"{exe} = {package_name}.ros.{mod_cls}.main"
+                for exe, mod_cls in NODES.items()
+            ),
             f"offline_benchmark = {package_name}.offline_benchmark:OfflineBenchmarkApp.main",
         ],
     },

@@ -28,11 +28,19 @@ class RigDriverNode(VslamNodeBase):
         self.started = self.get_clock().now()
         self.pub = self.create_publisher(Twist, "/rig/cmd_vel", 10)
         self.create_timer(0.05, self._tick)
-        self.get_logger().info(f"Circling: v={self.speed} m/s, r={radius} m (one loop ≈ {6.283 * radius / self.speed:.0f} s)")
+        self.get_logger().info(
+            f"Circling: v={self.speed} m/s, r={radius} m (one loop ≈ {6.283 * radius / self.speed:.0f} s)"
+        )
 
     def _tick(self) -> None:
-        if (self.get_clock().now() - self.started).nanoseconds * 1e-9 < self.start_delay:
+        if (
+            self.get_clock().now() - self.started
+        ).nanoseconds * 1e-9 < self.start_delay:
             return
         cmd = Twist()
-        cmd.linear.x, cmd.linear.y, cmd.angular.z = float(self.vx), float(self.vy), float(self.yaw_rate)
+        cmd.linear.x, cmd.linear.y, cmd.angular.z = (
+            float(self.vx),
+            float(self.vy),
+            float(self.yaw_rate),
+        )
         self.pub.publish(cmd)

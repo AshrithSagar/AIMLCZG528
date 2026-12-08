@@ -27,7 +27,13 @@ from nav_msgs.msg import OccupancyGrid, Odometry
 from sensor_msgs.msg import LaserScan
 from visualization_msgs.msg import MarkerArray
 
-from ..models import LidarConfig, Pose2D, SimulatedLidar, VelocityCommand, VelocityMotionModel
+from ..models import (
+    LidarConfig,
+    Pose2D,
+    SimulatedLidar,
+    VelocityCommand,
+    VelocityMotionModel,
+)
 from .ros_tools import QoS, Convert, MarkerMaker, WarehouseNode
 
 
@@ -49,7 +55,9 @@ class SimulatorNode(WarehouseNode):
         self.odom_pub = self.create_publisher(Odometry, "/odom", 10)
         self.scan_pub = self.create_publisher(LaserScan, "/scan", QoS.sensor())
         self.map_pub = self.create_publisher(OccupancyGrid, "/map", QoS.latched())
-        self.obstacles_pub = self.create_publisher(MarkerArray, "/map/obstacles", QoS.latched())
+        self.obstacles_pub = self.create_publisher(
+            MarkerArray, "/map/obstacles", QoS.latched()
+        )
 
         self.dt = 1.0 / self.param("rate_hz", 20.0)
         self.create_timer(self.dt, self._step)
@@ -71,24 +79,39 @@ class SimulatorNode(WarehouseNode):
         if self.world.is_free(nxt.x, nxt.y, clearance=self.ROBOT_RADIUS):
             self.true_pose = nxt
         else:
-            u = VelocityCommand(0.0, 0.0, self.dt)  # bumped into something: the wheels stop too
+            u = VelocityCommand(
+                0.0, 0.0, self.dt
+            )  # bumped into something: the wheels stop too
 
         # what odometry reports: the same motion, seen through imperfect wheels
         self.odom_pose = self._odometry_model().sample(
-            self.odom_pose, VelocityCommand(u.v, u.w * (1.0 + self.param("odom_turn_bias", 0.0)), u.dt), self.rng
+            self.odom_pose,
+            VelocityCommand(u.v, u.w * (1.0 + self.param("odom_turn_bias", 0.0)), u.dt),
+            self.rng,
         )
         slip_rate = self.param("slip_rate", 0.0)
         if slip_rate > 0 and u.v and self.rng.random() < slip_rate * self.dt:
             self.odom_pose = self._slip(self.odom_pose)
 
         stamp = self.now_msg()
-        self.truth_pub.publish(Convert.odometry(self.true_pose, stamp, self.MAP_FRAME, self.BASE_FRAME))
-        self.odom_pub.publish(Convert.odometry(self.odom_pose, stamp, self.MAP_FRAME, self.BASE_FRAME))
+        self.truth_pub.publish(
+            Convert.odometry(self.true_pose, stamp, self.MAP_FRAME, self.BASE_FRAME)
+        )
+        self.odom_pub.publish(
+            Convert.odometry(self.odom_pose, stamp, self.MAP_FRAME, self.BASE_FRAME)
+        )
 
     def _slip(self, pose: Pose2D) -> Pose2D:
         """A wheel slips: odometry suddenly believes the robot is somewhere else (a jump of `slip_size` m)."""
-        size, direction = self.param("slip_size", 0.3), self.rng.uniform(-math.pi, math.pi)
-        return pose.offset(size * math.cos(direction), size * math.sin(direction), self.rng.normal(0.0, 0.05))
+        size, direction = (
+            self.param("slip_size", 0.3),
+            self.rng.uniform(-math.pi, math.pi),
+        )
+        return pose.offset(
+            size * math.cos(direction),
+            size * math.sin(direction),
+            self.rng.normal(0.0, 0.05),
+        )
 
     def _odometry_model(self) -> VelocityMotionModel:
         k = self.param("odom_noise", 0.0)  # 0 = perfect odometry
@@ -110,7 +133,9 @@ class SimulatorNode(WarehouseNode):
 
     def _publish_map(self) -> None:
         stamp = self.now_msg()
-        self.map_pub.publish(Convert.occupancy_grid(self.world, 0.05, stamp, self.MAP_FRAME))
+        self.map_pub.publish(
+            Convert.occupancy_grid(self.world, 0.05, stamp, self.MAP_FRAME)
+        )
         mk = MarkerMaker(self.MAP_FRAME, stamp)
         self.obstacles_pub.publish(
             MarkerArray(
@@ -123,7 +148,9 @@ class SimulatorNode(WarehouseNode):
                         b.size_x,
                         b.size_y,
                         0.2 if b.name.startswith("wall") else 1.0,
-                        (0.5, 0.5, 0.5, 0.6) if b.name.startswith("wall") else (0.85, 0.55, 0.2, 0.9),
+                        (0.5, 0.5, 0.5, 0.6)
+                        if b.name.startswith("wall")
+                        else (0.85, 0.55, 0.2, 0.9),
                     )
                     for i, b in enumerate(self.world.boxes)
                 ]

@@ -26,10 +26,33 @@ class GridFeatures:
 
     @classmethod
     def names(cls) -> list[str]:
-        return [f"z_{k + 1}" for k in range(cls.NUM_BEAMS)] + ["moved", "turned", "x", "y", "theta", "nearest", "fit"]
+        return [f"z_{k + 1}" for k in range(cls.NUM_BEAMS)] + [
+            "moved",
+            "turned",
+            "x",
+            "y",
+            "theta",
+            "nearest",
+            "fit",
+        ]
 
-    def compute(self, scan: Scan, pose: Pose2D, moved: float, turned: float) -> FloatArray:
+    def compute(
+        self, scan: Scan, pose: Pose2D, moved: float, turned: float
+    ) -> FloatArray:
         if scan.num_beams != self.NUM_BEAMS:
-            raise ValueError(f"the model was trained on {self.NUM_BEAMS} beams, got {scan.num_beams}")
+            raise ValueError(
+                f"the model was trained on {self.NUM_BEAMS} beams, got {scan.num_beams}"
+            )
         fit = self.sensor_model.log_likelihood(scan, pose) / scan.num_beams
-        return np.array([*scan.ranges, moved, abs(turned), pose.x, pose.y, pose.theta, scan.ranges.min(), fit])
+        return np.array(
+            [
+                *scan.ranges,
+                moved,
+                abs(turned),
+                pose.x,
+                pose.y,
+                pose.theta,
+                scan.ranges.min(),
+                fit,
+            ]
+        )

@@ -52,11 +52,18 @@ class TrajectoryEvaluatorNode(LabNode):
         super().__init__("trajectory_evaluator_node")
         est_topic = self.param("estimate_topic", "/odom")
         est_path_topic = self.param("estimate_path_topic", "/odom_path")
-        self.out_dir = Path(self.param("output_dir", str(Path.home() / "w1_results"))).expanduser()
-        self.evaluator = TrajectoryEvaluator(align=self.param("align", False), rpe_delta_m=self.param("rpe_delta_m", 0.5))
+        self.out_dir = Path(
+            self.param("output_dir", str(Path.home() / "w1_results"))
+        ).expanduser()
+        self.evaluator = TrajectoryEvaluator(
+            align=self.param("align", False), rpe_delta_m=self.param("rpe_delta_m", 0.5)
+        )
 
         self.gt, self.est = TrajectoryRecorder(), TrajectoryRecorder()
-        self.gt_path, self.est_path = PathAccumulator(self.MAP_FRAME), PathAccumulator(self.MAP_FRAME)
+        self.gt_path, self.est_path = (
+            PathAccumulator(self.MAP_FRAME),
+            PathAccumulator(self.MAP_FRAME),
+        )
         self.create_subscription(Odometry, "/ground_truth/odom", self._on_gt, 50)
         self.create_subscription(Odometry, est_topic, self._on_est, 50)
         self.gt_path_pub = self.create_publisher(PathMsg, "/ground_truth/path", 10)
@@ -73,7 +80,9 @@ class TrajectoryEvaluatorNode(LabNode):
         # Estimate is expressed in `odom`; map->odom is identity in this lab (robot starts at origin).
         self._record(msg, self.est, self.est_path)
 
-    def _record(self, msg: Odometry, rec: TrajectoryRecorder, path: PathAccumulator) -> None:
+    def _record(
+        self, msg: Odometry, rec: TrajectoryRecorder, path: PathAccumulator
+    ) -> None:
         p = self.odom_pose(msg)
         rec.add(RosConv.stamp_to_sec(msg.header.stamp), p.x, p.y, p.theta)
         path.add(p, msg.header.stamp)
@@ -88,7 +97,9 @@ class TrajectoryEvaluatorNode(LabNode):
             return "not enough samples yet"
         gt, est = self.gt.as_trajectory(), self.est.as_trajectory()
         rep = self.evaluator.evaluate(gt, est)
-        self.diagnostics.publish(rep.as_dict(), message="ATE/RPE per TUM RGB-D benchmark definitions")
+        self.diagnostics.publish(
+            rep.as_dict(), message="ATE/RPE per TUM RGB-D benchmark definitions"
+        )
         if write_files:
             self.out_dir.mkdir(parents=True, exist_ok=True)
             gt.write_tum(self.out_dir / "ground_truth.tum")
@@ -96,7 +107,9 @@ class TrajectoryEvaluatorNode(LabNode):
             return f"ATE {rep.ate_rmse:.3f} m, drift {rep.drift_percent:.2f} %; TUM files in {self.out_dir}"
         return f"ATE {rep.ate_rmse:.3f} m"
 
-    def _on_report(self, _req: Trigger.Request, resp: Trigger.Response) -> Trigger.Response:
+    def _on_report(
+        self, _req: Trigger.Request, resp: Trigger.Response
+    ) -> Trigger.Response:
         resp.message = self._report(write_files=True)
         resp.success = not resp.message.startswith("not enough")
         return resp

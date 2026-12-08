@@ -56,12 +56,18 @@ class LocalizationReport:
 
 
 class LocalizationEvaluator:
-    def __init__(self, criterion: ConvergenceCriterion = ConvergenceCriterion()) -> None:
+    def __init__(
+        self, criterion: ConvergenceCriterion = ConvergenceCriterion()
+    ) -> None:
         self.c = criterion
 
-    def first_converged(self, log: LocalizationLog, t_from: float, t_to: float = math.inf) -> float | None:
+    def first_converged(
+        self, log: LocalizationLog, t_from: float, t_to: float = math.inf
+    ) -> float | None:
         t = np.asarray(log.stamps)
-        ok = (np.asarray(log.pos_err) < self.c.position_m) & (np.asarray(log.head_err_deg) < self.c.heading_deg)
+        ok = (np.asarray(log.pos_err) < self.c.position_m) & (
+            np.asarray(log.head_err_deg) < self.c.heading_deg
+        )
         win = (t >= t_from) & (t < t_to)
         idx = np.nonzero(win)[0]
         for k, i in enumerate(idx):
@@ -71,21 +77,33 @@ class LocalizationEvaluator:
                 return float(t[i])
         return None
 
-    def report(self, log: LocalizationLog, t_start: float, kidnap_t: float | None = None) -> LocalizationReport:
+    def report(
+        self, log: LocalizationLog, t_start: float, kidnap_t: float | None = None
+    ) -> LocalizationReport:
         t = np.asarray(log.stamps)
         end_first = kidnap_t if kidnap_t is not None else math.inf
         tc = self.first_converged(log, t_start, end_first)
-        track = (t >= tc) & (t < end_first) if tc is not None else np.zeros_like(t, dtype=bool)
+        track = (
+            (t >= tc) & (t < end_first)
+            if tc is not None
+            else np.zeros_like(t, dtype=bool)
+        )
         pe, he = np.asarray(log.pos_err), np.asarray(log.head_err_deg)
         tr = self.first_converged(log, kidnap_t) if kidnap_t is not None else None
         ms = np.asarray(log.update_ms)
         return LocalizationReport(
             converged=tc is not None,
             convergence_s=(tc - t_start) if tc is not None else float("nan"),
-            tracking_rmse_m=float(np.sqrt(np.mean(pe[track] ** 2))) if track.any() else float("nan"),
-            tracking_heading_rmse_deg=float(np.sqrt(np.mean(he[track] ** 2))) if track.any() else float("nan"),
+            tracking_rmse_m=float(np.sqrt(np.mean(pe[track] ** 2)))
+            if track.any()
+            else float("nan"),
+            tracking_heading_rmse_deg=float(np.sqrt(np.mean(he[track] ** 2)))
+            if track.any()
+            else float("nan"),
             recovered=tr is not None,
-            recovery_s=(tr - kidnap_t) if (tr is not None and kidnap_t is not None) else float("nan"),
+            recovery_s=(tr - kidnap_t)
+            if (tr is not None and kidnap_t is not None)
+            else float("nan"),
             update_ms_mean=float(ms.mean()) if ms.size else float("nan"),
             update_ms_p95=float(np.percentile(ms, 95)) if ms.size else float("nan"),
         )

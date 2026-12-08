@@ -53,7 +53,9 @@ class WarehouseMap:
         data = yaml.safe_load(Path(path).read_text())
         return cls(data["width"], data["height"], [Box(**b) for b in data["boxes"]])
 
-    def ray_cast(self, pose: Pose2D, beam_angles: FloatArray, max_range: float) -> FloatArray:
+    def ray_cast(
+        self, pose: Pose2D, beam_angles: FloatArray, max_range: float
+    ) -> FloatArray:
         """
         Distance along each beam to the first obstacle: the *expected* ranges z_e.
 
@@ -63,7 +65,9 @@ class WarehouseMap:
         angles = pose.theta + np.asarray(beam_angles, dtype=float)
         dx = np.cos(angles)[:, None]  # (n_beams, 1)
         dy = np.sin(angles)[:, None]
-        dx = np.where(np.abs(dx) < 1e-12, 1e-12, dx)  # avoid dividing by zero for axis-parallel beams
+        dx = np.where(
+            np.abs(dx) < 1e-12, 1e-12, dx
+        )  # avoid dividing by zero for axis-parallel beams
         dy = np.where(np.abs(dy) < 1e-12, 1e-12, dy)
         x_min, x_max, y_min, y_max = self._bounds  # each (n_boxes,)
 
@@ -78,10 +82,14 @@ class WarehouseMap:
 
     def is_free(self, x: float, y: float, clearance: float = 0.0) -> bool:
         """True if the point is inside the map and at least `clearance` away from every box."""
-        if not (clearance <= x <= self.width - clearance and clearance <= y <= self.height - clearance):
+        if not (
+            clearance <= x <= self.width - clearance
+            and clearance <= y <= self.height - clearance
+        ):
             return False
         return not any(
-            b.x_min - clearance <= x <= b.x_max + clearance and b.y_min - clearance <= y <= b.y_max + clearance
+            b.x_min - clearance <= x <= b.x_max + clearance
+            and b.y_min - clearance <= y <= b.y_max + clearance
             for b in self.boxes
         )
 

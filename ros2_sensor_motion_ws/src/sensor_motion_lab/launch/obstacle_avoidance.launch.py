@@ -15,10 +15,23 @@ from sensor_motion_lab.launch_builder import FromArg, LabLaunchBuilder, NodeSpec
 
 def generate_launch_description() -> LaunchDescription:
     return LabLaunchBuilder().build(
-        extra=[NodeSpec("obstacle_avoidance_node", {"duration": FromArg("duration", float),
-                                                    "threshold": FromArg("threshold", float)})],
+        extra=[
+            NodeSpec(
+                "obstacle_avoidance_node",
+                {
+                    "duration": FromArg("duration", float),
+                    "threshold": FromArg("threshold", float),
+                },
+            )
+        ],
         extra_args=[
-            DeclareLaunchArgument("duration", default_value="0.0", description="stop after N s (0 = never)"),
-            DeclareLaunchArgument("threshold", default_value="0.5", description="obstacle distance [m]"),
+            DeclareLaunchArgument(
+                "duration",
+                default_value="0.0",
+                description="stop after N s (0 = never)",
+            ),
+            DeclareLaunchArgument(
+                "threshold", default_value="0.5", description="obstacle distance [m]"
+            ),
         ],
     )

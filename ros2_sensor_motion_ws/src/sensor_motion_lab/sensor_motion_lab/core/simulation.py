@@ -57,8 +57,13 @@ class KinematicRobot:
     geometry — exactly the mechanism UMBmark is designed to expose.
     """
 
-    def __init__(self, drive: DifferentialDrive, slip: SlipNoise, rng: np.random.Generator,
-                 start: Pose2D | None = None) -> None:
+    def __init__(
+        self,
+        drive: DifferentialDrive,
+        slip: SlipNoise,
+        rng: np.random.Generator,
+        start: Pose2D | None = None,
+    ) -> None:
         self.drive = drive
         self.slip = slip
         self.rng = rng
@@ -85,7 +90,9 @@ class KinematicRobot:
 class SimulatedLidar:
     """Ideal ray-cast scan + Gaussian range noise (like Gazebo's gpu_lidar <noise>)."""
 
-    def __init__(self, caster: RayCaster, config: LidarConfig, rng: np.random.Generator) -> None:
+    def __init__(
+        self, caster: RayCaster, config: LidarConfig, rng: np.random.Generator
+    ) -> None:
         self.caster = caster
         self.config = config
         self.rng = rng
@@ -151,7 +158,10 @@ class SquarePathController:
             remaining = c.side - self._segment_start.distance_to(odom)
             if remaining <= 0.0:
                 self.edges_done += 1
-                self._advance(Phase.TURN if self.edges_done < self.total_edges else Phase.DONE, odom)
+                self._advance(
+                    Phase.TURN if self.edges_done < self.total_edges else Phase.DONE,
+                    odom,
+                )
                 return 0.0, 0.0
             return min(c.linear_speed, max(remaining * 2.0, 0.02)), 0.0
         # TURN
@@ -181,7 +191,9 @@ class AvoidanceConfig:
     forward_speed: float = 0.2
     turn_rate: float = 1.11
     threshold: float = 0.5
-    front_sector: float = math.radians(10.0)  # half-width of the "front" cone (manual: centre beam only)
+    front_sector: float = math.radians(
+        10.0
+    )  # half-width of the "front" cone (manual: centre beam only)
 
 
 class ReactiveAvoidanceController:
@@ -208,12 +220,20 @@ class CircleObstacles:
     """Analytic ray / circle intersection for moving round obstacles (e.g. people)."""
 
     @staticmethod
-    def ranges(pose: Pose2D, angles: FloatArray, centers: FloatArray, radius: float, range_max: float) -> FloatArray:
+    def ranges(
+        pose: Pose2D,
+        angles: FloatArray,
+        centers: FloatArray,
+        radius: float,
+        range_max: float,
+    ) -> FloatArray:
         """Distance along every beam to the nearest circle (inf if none within range)."""
         out = np.full(angles.shape, np.inf)
         if centers.size == 0:
             return out
-        d = np.stack((np.cos(pose.theta + angles), np.sin(pose.theta + angles)), axis=1)  # (B, 2)
+        d = np.stack(
+            (np.cos(pose.theta + angles), np.sin(pose.theta + angles)), axis=1
+        )  # (B, 2)
         rel = centers - np.array([pose.x, pose.y])  # (C, 2)
         b = d @ rel.T  # projection of each centre on each beam, (B, C)
         c = np.sum(rel**2, axis=1) - radius**2  # (C,)

@@ -95,8 +95,24 @@ class WorldSpec:
         t, hx, hy = self.wall_thickness, self.size_x / 2.0, self.size_y / 2.0
         grey = (0.3, 0.3, 0.3, 1.0)
         return (
-            Box("wall_north", 0.0, hy + t / 2, self.size_x + 2 * t, t, self.wall_height, grey),
-            Box("wall_south", 0.0, -hy - t / 2, self.size_x + 2 * t, t, self.wall_height, grey),
+            Box(
+                "wall_north",
+                0.0,
+                hy + t / 2,
+                self.size_x + 2 * t,
+                t,
+                self.wall_height,
+                grey,
+            ),
+            Box(
+                "wall_south",
+                0.0,
+                -hy - t / 2,
+                self.size_x + 2 * t,
+                t,
+                self.wall_height,
+                grey,
+            ),
             Box("wall_east", hx + t / 2, 0.0, t, self.size_y, self.wall_height, grey),
             Box("wall_west", -hx - t / 2, 0.0, t, self.size_y, self.wall_height, grey),
         )
@@ -116,7 +132,12 @@ class GridMap:
 
     UNKNOWN_DISTANCE: Final[float] = float("inf")
 
-    def __init__(self, occupied: NDArray[np.bool_], resolution: float, origin_xy: tuple[float, float]) -> None:
+    def __init__(
+        self,
+        occupied: NDArray[np.bool_],
+        resolution: float,
+        origin_xy: tuple[float, float],
+    ) -> None:
         self.occupied: NDArray[np.bool_] = occupied  # indexed [row=gy, col=gx]
         self.resolution: float = resolution
         self.origin_x, self.origin_y = origin_xy
@@ -124,12 +145,16 @@ class GridMap:
         self._distance_field: FloatArray | None = None
 
     # ----- transforms ------------------------------------------------------
-    def world_to_grid(self, x: FloatArray, y: FloatArray) -> tuple[NDArray[np.int64], NDArray[np.int64]]:
+    def world_to_grid(
+        self, x: FloatArray, y: FloatArray
+    ) -> tuple[NDArray[np.int64], NDArray[np.int64]]:
         gx = np.floor((x - self.origin_x) / self.resolution).astype(np.int64)
         gy = np.floor((y - self.origin_y) / self.resolution).astype(np.int64)
         return gx, gy
 
-    def in_bounds(self, gx: NDArray[np.int64], gy: NDArray[np.int64]) -> NDArray[np.bool_]:
+    def in_bounds(
+        self, gx: NDArray[np.int64], gy: NDArray[np.int64]
+    ) -> NDArray[np.bool_]:
         return (gx >= 0) & (gx < self.width) & (gy >= 0) & (gy < self.height)
 
     def is_occupied(self, x: FloatArray, y: FloatArray) -> NDArray[np.bool_]:
@@ -148,7 +173,9 @@ class GridMap:
             self._distance_field = self._brushfire()
         return self._distance_field
 
-    def distance_to_nearest(self, x: FloatArray, y: FloatArray, cap: float) -> FloatArray:
+    def distance_to_nearest(
+        self, x: FloatArray, y: FloatArray, cap: float
+    ) -> FloatArray:
         gx, gy = self.world_to_grid(x, y)
         inside = self.in_bounds(gx, gy)
         d = np.full(x.shape, cap, dtype=np.float64)
@@ -168,7 +195,16 @@ class GridMap:
             nearest[gy, gx] = (gy, gx)
             dist[gy, gx] = 0.0
             queue.append((int(gy), int(gx)))
-        neighbours = ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1))
+        neighbours = (
+            (1, 0),
+            (-1, 0),
+            (0, 1),
+            (0, -1),
+            (1, 1),
+            (1, -1),
+            (-1, 1),
+            (-1, -1),
+        )
         while queue:
             cy, cx = queue.popleft()
             oy, ox = nearest[cy, cx]
@@ -219,7 +255,9 @@ class RayCaster:
     the beam model needs and the simulator uses to synthesise scans.
     """
 
-    def __init__(self, grid: GridMap, max_range: float, step: float | None = None) -> None:
+    def __init__(
+        self, grid: GridMap, max_range: float, step: float | None = None
+    ) -> None:
         self.grid = grid
         self.max_range = max_range
         self.step = step if step is not None else grid.resolution / 2.0
@@ -254,16 +292,23 @@ class SdfWorldWriter:
         ("gz-sim-physics-system", "gz::sim::systems::Physics", ""),
         ("gz-sim-user-commands-system", "gz::sim::systems::UserCommands", ""),
         ("gz-sim-scene-broadcaster-system", "gz::sim::systems::SceneBroadcaster", ""),
-        ("gz-sim-sensors-system", "gz::sim::systems::Sensors", "<render_engine>ogre2</render_engine>"),
+        (
+            "gz-sim-sensors-system",
+            "gz::sim::systems::Sensors",
+            "<render_engine>ogre2</render_engine>",
+        ),
     )
 
-    def __init__(self, physics_step: float = 0.004, real_time_factor: float = 1.0) -> None:
+    def __init__(
+        self, physics_step: float = 0.004, real_time_factor: float = 1.0
+    ) -> None:
         self.physics_step = physics_step
         self.real_time_factor = real_time_factor
 
     def render(self, spec: WorldSpec) -> str:
         plugins = "\n".join(
-            f'    <plugin filename="{fn}" name="{nm}">{extra}</plugin>' for fn, nm, extra in self.SYSTEM_PLUGINS
+            f'    <plugin filename="{fn}" name="{nm}">{extra}</plugin>'
+            for fn, nm, extra in self.SYSTEM_PLUGINS
         )
         models = "\n".join(self._box_model(b) for b in spec.all_boxes())
         return f"""<?xml version="1.0" ?>

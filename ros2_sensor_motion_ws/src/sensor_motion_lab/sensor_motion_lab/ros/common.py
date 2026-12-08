@@ -61,7 +61,9 @@ class RosConv:
 
     @staticmethod
     def quat_to_yaw(q: Quaternion) -> float:
-        return math.atan2(2.0 * (q.w * q.z + q.x * q.y), 1.0 - 2.0 * (q.y * q.y + q.z * q.z))
+        return math.atan2(
+            2.0 * (q.w * q.z + q.x * q.y), 1.0 - 2.0 * (q.y * q.y + q.z * q.z)
+        )
 
     @classmethod
     def pose_from_msg(cls, p: Pose) -> Pose2D:
@@ -79,7 +81,9 @@ class RosConv:
         return t.sec + 1e-9 * t.nanosec
 
     @classmethod
-    def transform(cls, p: Pose2D, parent: str, child: str, stamp: TimeMsg) -> TransformStamped:
+    def transform(
+        cls, p: Pose2D, parent: str, child: str, stamp: TimeMsg
+    ) -> TransformStamped:
         tf = TransformStamped()
         tf.header.stamp, tf.header.frame_id, tf.child_frame_id = stamp, parent, child
         tf.transform.translation.x, tf.transform.translation.y = float(p.x), float(p.y)
@@ -87,22 +91,35 @@ class RosConv:
         return tf
 
     @staticmethod
-    def occupancy_grid(values: np.ndarray, resolution: float, origin_xy: tuple[float, float],
-                       frame: str, stamp: TimeMsg) -> OccupancyGrid:
+    def occupancy_grid(
+        values: np.ndarray,
+        resolution: float,
+        origin_xy: tuple[float, float],
+        frame: str,
+        stamp: TimeMsg,
+    ) -> OccupancyGrid:
         """values: (H, W) int array in [-1, 100], row 0 = lowest y."""
         msg = OccupancyGrid()
         msg.header.frame_id, msg.header.stamp = frame, stamp
         msg.info.resolution = float(resolution)
         msg.info.height, msg.info.width = int(values.shape[0]), int(values.shape[1])
-        msg.info.origin.position.x, msg.info.origin.position.y = float(origin_xy[0]), float(origin_xy[1])
+        msg.info.origin.position.x, msg.info.origin.position.y = (
+            float(origin_xy[0]),
+            float(origin_xy[1]),
+        )
         msg.info.origin.orientation.w = 1.0
         msg.data = values.astype(np.int8).ravel().tolist()
         return msg
 
     @classmethod
     def grid_map(cls, grid: GridMap, frame: str, stamp: TimeMsg) -> OccupancyGrid:
-        return cls.occupancy_grid(np.where(grid.occupied, 100, 0), grid.resolution,
-                                  (grid.origin_x, grid.origin_y), frame, stamp)
+        return cls.occupancy_grid(
+            np.where(grid.occupied, 100, 0),
+            grid.resolution,
+            (grid.origin_x, grid.origin_y),
+            frame,
+            stamp,
+        )
 
 
 # --------------------------------------------------------------------------- #
@@ -169,10 +186,18 @@ class DiagnosticsReporter:
         self.name = name
         self.pub = node.create_publisher(DiagnosticArray, "/diagnostics", 10)
 
-    def publish(self, metrics: dict[str, Any], message: str = "ok", log: bool = True) -> None:
-        status = DiagnosticStatus(level=DiagnosticStatus.OK, name=self.name, message=message,
-                                  hardware_id=self.node.get_name())
-        status.values = [KeyValue(key=k, value=self._fmt(v)) for k, v in metrics.items()]
+    def publish(
+        self, metrics: dict[str, Any], message: str = "ok", log: bool = True
+    ) -> None:
+        status = DiagnosticStatus(
+            level=DiagnosticStatus.OK,
+            name=self.name,
+            message=message,
+            hardware_id=self.node.get_name(),
+        )
+        status.values = [
+            KeyValue(key=k, value=self._fmt(v)) for k, v in metrics.items()
+        ]
         arr = DiagnosticArray()
         arr.header.stamp = self.node.get_clock().now().to_msg()
         arr.status = [status]
@@ -191,7 +216,11 @@ class PackageShare:
 
     @staticmethod
     def description_config(name: str) -> str:
-        return str(Path(get_package_share_directory("mobile_bot_description")) / "config" / name)
+        return str(
+            Path(get_package_share_directory("mobile_bot_description"))
+            / "config"
+            / name
+        )
 
 
 # --------------------------------------------------------------------------- #
@@ -211,8 +240,12 @@ class LabNode(Node):
 
     def __init__(self, name: str) -> None:
         super().__init__(name)
-        self.world_file: str = self.param("world_file", PackageShare.description_config("world.yaml"))
-        self.robot_file: str = self.param("robot_file", PackageShare.description_config("robot.yaml"))
+        self.world_file: str = self.param(
+            "world_file", PackageShare.description_config("world.yaml")
+        )
+        self.robot_file: str = self.param(
+            "robot_file", PackageShare.description_config("robot.yaml")
+        )
         self.diagnostics = DiagnosticsReporter(self, name)
         self._world: WorldSpec | None = None
         self._robot: RobotConfig | None = None

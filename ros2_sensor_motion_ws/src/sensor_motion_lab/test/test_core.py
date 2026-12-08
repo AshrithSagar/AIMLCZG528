@@ -63,7 +63,11 @@ def test_pose_compose_inverse_roundtrip() -> None:
     a, b = Pose2D(1.0, 2.0, 0.7), Pose2D(-0.3, 0.5, -2.0)
     c = a.compose(b)
     back = a.between(c)
-    assert back.x == pytest.approx(b.x) and back.y == pytest.approx(b.y) and back.theta == pytest.approx(b.theta)
+    assert (
+        back.x == pytest.approx(b.x)
+        and back.y == pytest.approx(b.y)
+        and back.theta == pytest.approx(b.theta)
+    )
 
 
 # ----- world ----------------------------------------------------------------
@@ -93,7 +97,9 @@ def test_robot_config_loads() -> None:
 
 # ----- motion ---------------------------------------------------------------
 def test_calibration_preserves_mean_diameter() -> None:
-    rl, rr, _ = DriveCalibrationError(1.01, 1.0).actual_geometry(DriveGeometry(0.05, 0.36))
+    rl, rr, _ = DriveCalibrationError(1.01, 1.0).actual_geometry(
+        DriveGeometry(0.05, 0.36)
+    )
     assert (rl + rr) / 2 == pytest.approx(0.05)
     assert rr / rl == pytest.approx(1.01)
 
@@ -122,9 +128,14 @@ def test_noise_grows_spread() -> None:
 
 
 # ----- UMBmark --------------------------------------------------------------
-def _run_square(error: DriveCalibrationError, direction: Direction) -> tuple[float, float]:
-    robot = KinematicRobot(DifferentialDrive(DriveGeometry(0.05, 0.36), error), SlipNoise(0.0),
-                           np.random.default_rng(0))
+def _run_square(
+    error: DriveCalibrationError, direction: Direction
+) -> tuple[float, float]:
+    robot = KinematicRobot(
+        DifferentialDrive(DriveGeometry(0.05, 0.36), error),
+        SlipNoise(0.0),
+        np.random.default_rng(0),
+    )
     ctl = SquarePathController(SquarePathConfig(side=2.0, direction=direction))
     for _ in range(20000):
         if ctl.done:
@@ -139,7 +150,10 @@ def test_umbmark_detects_baseline_error() -> None:
         [UMBmarkRun(d, *_run_square(DriveCalibrationError(), d)) for d in Direction]
     )
     bad = UMBmarkReport.from_runs(
-        [UMBmarkRun(d, *_run_square(DriveCalibrationError(1.0, 1.05), d)) for d in Direction]
+        [
+            UMBmarkRun(d, *_run_square(DriveCalibrationError(1.0, 1.05), d))
+            for d in Direction
+        ]
     )
     assert good.e_max_syst < 0.05
     assert bad.e_max_syst > 4 * good.e_max_syst
@@ -160,7 +174,9 @@ def test_ate_alignment_removes_rigid_offset() -> None:
     poses = np.column_stack((t, np.sin(t), np.zeros_like(t)))
     shifted = poses.copy()
     shifted[:, 0] += 0.5
-    rep = TrajectoryEvaluator(align=True).evaluate(Trajectory(t, poses), Trajectory(t, shifted))
+    rep = TrajectoryEvaluator(align=True).evaluate(
+        Trajectory(t, poses), Trajectory(t, shifted)
+    )
     assert rep.ate_rmse == pytest.approx(0.0, abs=1e-9)
 
 
@@ -184,12 +200,16 @@ def test_range_error_within_spec() -> None:
 
 # ----- sensor models --------------------------------------------------------
 def test_beam_density_integrates_to_one(grid) -> None:
-    model = BeamRangeFinderModel(grid, BeamModelParams.nav2_amcl_defaults(), range_max=3.5)
+    model = BeamRangeFinderModel(
+        grid, BeamModelParams.nav2_amcl_defaults(), range_max=3.5
+    )
     z = np.linspace(0, 3.5 - 2e-3, 20001)  # stay below the z_max point mass
     p = model.density(z, np.full_like(z, 1.7))
     prm = model.params
     integral = _TRAPZ(p, z) + prm.z_max  # continuous part + point mass at z_max
-    assert integral == pytest.approx(prm.z_hit + prm.z_short + prm.z_max + prm.z_rand, rel=0.01)
+    assert integral == pytest.approx(
+        prm.z_hit + prm.z_short + prm.z_max + prm.z_rand, rel=0.01
+    )
 
 
 @pytest.mark.parametrize("which", ["beam", "likelihood_field", "correlation"])
@@ -199,8 +219,13 @@ def test_likelihood_peaks_near_true_pose(grid, which: str) -> None:
     angles = np.linspace(-math.pi, math.pi, 360, endpoint=False)
     z = RayCaster(grid, 3.5).cast(true, angles)[0] + rng.normal(0, 0.01, 360)
     scan = Scan(np.clip(z, 0, 3.5), angles, 0.12, 3.5)
-    model = RangeSensorModelFactory.create(which, grid, BeamModelParams.nav2_amcl_defaults(),
-                                           LikelihoodFieldParams.nav2_amcl_defaults(), 3.5)
+    model = RangeSensorModelFactory.create(
+        which,
+        grid,
+        BeamModelParams.nav2_amcl_defaults(),
+        LikelihoodFieldParams.nav2_amcl_defaults(),
+        3.5,
+    )
     xs = np.arange(-0.3, 0.31, 0.05)
     cand = np.array([[0.5 + dx, 0.3 + dy, 0.2] for dx in xs for dy in xs])
     best = cand[int(np.argmax(model.log_likelihood(scan, cand)))]
@@ -223,13 +248,17 @@ def test_avoidance_turns_only_when_blocked() -> None:
     blocked[180] = 0.4  # straight ahead (angle 0)
     assert ctl.command(clear, angles) == (0.2, 0.0)
     assert ctl.command(blocked, angles) == (0.0, AvoidanceConfig().turn_rate)
-    assert ctl.command(np.full(360, np.inf), angles)[0] > 0  # no returns -> keep driving
+    assert (
+        ctl.command(np.full(360, np.inf), angles)[0] > 0
+    )  # no returns -> keep driving
 
 
 def test_circle_obstacles_ray_hits() -> None:
     from sensor_motion_lab.core import CircleObstacles
 
-    r = CircleObstacles.ranges(Pose2D(0, 0, 0), np.array([0.0, math.pi / 2]), np.array([[2.0, 0.0]]), 0.25, 3.5)
+    r = CircleObstacles.ranges(
+        Pose2D(0, 0, 0), np.array([0.0, math.pi / 2]), np.array([[2.0, 0.0]]), 0.25, 3.5
+    )
     assert r[0] == pytest.approx(1.75) and math.isinf(r[1])
 
 
@@ -237,19 +266,36 @@ def test_circle_obstacles_ray_hits() -> None:
 def test_cs3_four_models_match_the_slide() -> None:
     from sensor_motion_lab.core.comparison import AisleScenario, FourModelComparison
 
-    a, b = FourModelComparison(AisleScenario.case("A")), FourModelComparison(AisleScenario.case("B"))
+    a, b = (
+        FourModelComparison(AisleScenario.case("A")),
+        FourModelComparison(AisleScenario.case("B")),
+    )
     sa, sb = a.scores(), b.scores()
     beam_a, field_a = a.beam_model(), a.likelihood_field()
-    assert beam_a.kernel == pytest.approx(0.1719, abs=1e-4)  # slide: 0.4413 · 0.8825 · 0.4413
-    assert field_a.kernel == pytest.approx(0.1806, abs=1e-4)  # slide: 0.4523 · 0.8825 · 0.4523
-    assert sa["correlation"] == pytest.approx(1 / 3) and a.overlap(0.1) == pytest.approx(2 / 3)
+    assert beam_a.kernel == pytest.approx(
+        0.1719, abs=1e-4
+    )  # slide: 0.4413 · 0.8825 · 0.4413
+    assert field_a.kernel == pytest.approx(
+        0.1806, abs=1e-4
+    )  # slide: 0.4523 · 0.8825 · 0.4523
+    assert sa["correlation"] == pytest.approx(1 / 3) and a.overlap(
+        0.1
+    ) == pytest.approx(2 / 3)
     assert sa["feature"] == pytest.approx(0.6026, abs=1e-4)  # rho_hat = 4.949 m
-    assert sa["beam"] == pytest.approx(6.766, abs=2e-3) and sb["beam"] == pytest.approx(0.042, abs=1e-3)
+    assert sa["beam"] == pytest.approx(6.766, abs=2e-3) and sb["beam"] == pytest.approx(
+        0.042, abs=1e-3
+    )
     assert sa["likelihood_field"] == pytest.approx(9.902, abs=2e-3)
-    assert 100 * sb["beam"] / sa["beam"] == pytest.approx(0.62, abs=0.01)  # slide: 0.62 % of the clear score kept
-    assert 100 * sb["likelihood_field"] / sa["likelihood_field"] == pytest.approx(0.15, abs=0.01)
+    assert 100 * sb["beam"] / sa["beam"] == pytest.approx(
+        0.62, abs=0.01
+    )  # slide: 0.62 % of the clear score kept
+    assert 100 * sb["likelihood_field"] / sa["likelihood_field"] == pytest.approx(
+        0.15, abs=0.01
+    )
     assert sb["correlation"] == 0.0 and b.overlap(0.1) == pytest.approx(2 / 3)
-    assert sb["feature"] == pytest.approx(0.4523, abs=1e-4)  # only with the outer pair (outlier rejected)
+    assert sb["feature"] == pytest.approx(
+        0.4523, abs=1e-4
+    )  # only with the outer pair (outlier rejected)
 
 
 def test_line_extractor_ignores_a_point_off_the_wall() -> None:
@@ -259,12 +305,24 @@ def test_line_extractor_ignores_a_point_off_the_wall() -> None:
     y = np.linspace(-1, 1, 40)
     wall = np.column_stack((3.0 + rng.normal(0, 0.005, y.size), y))
     pts = np.vstack((wall, [[1.5, 0.0], [1.6, 0.05]]))  # a person in front of the wall
-    line = LineExtractor(LineExtractorParams(min_points=10, max_lines=1)).extract(pts)[0]
-    assert line.rho == pytest.approx(3.0, abs=0.01) and abs(line.alpha) < 0.01 and line.support == 40
+    line = LineExtractor(LineExtractorParams(min_points=10, max_lines=1)).extract(pts)[
+        0
+    ]
+    assert (
+        line.rho == pytest.approx(3.0, abs=0.01)
+        and abs(line.alpha) < 0.01
+        and line.support == 40
+    )
 
 
 def test_feature_model_peaks_near_the_true_pose() -> None:
-    from sensor_motion_lab.core import BeamModelParams, LikelihoodFieldParams, RangeSensorModelFactory, RayCaster, Scan
+    from sensor_motion_lab.core import (
+        BeamModelParams,
+        LikelihoodFieldParams,
+        RangeSensorModelFactory,
+        RayCaster,
+        Scan,
+    )
     from sensor_motion_lab.core.config import DescriptionConfig
     from sensor_motion_lab.core.world import GridRasterizer, WorldSpec
 
@@ -272,10 +330,13 @@ def test_feature_model_peaks_near_the_true_pose() -> None:
     grid = GridRasterizer(0.05).rasterize(world)
     angles = np.linspace(-math.pi, math.pi, 360, endpoint=False)
     truth = np.array([[1.5, -1.0, 2.0]])
-    z = RayCaster(grid, 3.5).cast(truth, angles)[0] + np.random.default_rng(0).normal(0, 0.01, 360)
+    z = RayCaster(grid, 3.5).cast(truth, angles)[0] + np.random.default_rng(0).normal(
+        0, 0.01, 360
+    )
     scan = Scan(np.clip(z, 0, 3.5), angles, 0.12, 3.5)
-    model = RangeSensorModelFactory.create("feature", grid, BeamModelParams(), LikelihoodFieldParams(), 3.5,
-                                           world=world)
+    model = RangeSensorModelFactory.create(
+        "feature", grid, BeamModelParams(), LikelihoodFieldParams(), 3.5, world=world
+    )
     offs = np.arange(-0.3, 0.31, 0.025)
     gx, gy = np.meshgrid(truth[0, 0] + offs, truth[0, 1] + offs)
     cand = np.column_stack((gx.ravel(), gy.ravel(), np.full(gx.size, truth[0, 2])))

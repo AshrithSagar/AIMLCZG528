@@ -45,7 +45,9 @@ class ScanFeaturizer:
         r = np.atleast_2d(np.where(np.isfinite(ranges), ranges, self.range_max))
         r = np.clip(r, 0.0, self.range_max)
         a = np.mod(np.asarray(angles) + math.pi, 2 * math.pi)
-        sector = np.minimum((a / (2 * math.pi) * self.sectors).astype(int), self.sectors - 1)
+        sector = np.minimum(
+            (a / (2 * math.pi) * self.sectors).astype(int), self.sectors - 1
+        )
         out = np.full((r.shape[0], self.sectors), self.range_max)
         for s in range(self.sectors):
             m = sector == s
@@ -73,7 +75,10 @@ class Mlp:
     def __init__(self, sizes: tuple[int, ...], seed: int = 0) -> None:
         rng = np.random.default_rng(seed)
         self.sizes = sizes
-        self.W = [rng.normal(0, math.sqrt(2.0 / a), (a, b)) for a, b in zip(sizes[:-1], sizes[1:])]
+        self.W = [
+            rng.normal(0, math.sqrt(2.0 / a), (a, b))
+            for a, b in zip(sizes[:-1], sizes[1:])
+        ]
         self.b = [np.zeros(b) for b in sizes[1:]]
         self.x_mean = np.zeros(sizes[0])
         self.x_std = np.ones(sizes[0])
@@ -90,13 +95,27 @@ class Mlp:
                 h = np.maximum(h, 0.0)
         return h
 
-    def fit(self, X: FloatArray, Y: FloatArray, epochs: int = 60, batch: int = 256, lr: float = 1e-3,
-            val_fraction: float = 0.1, seed: int = 0, verbose: bool = False) -> TrainingHistory:
+    def fit(
+        self,
+        X: FloatArray,
+        Y: FloatArray,
+        epochs: int = 60,
+        batch: int = 256,
+        lr: float = 1e-3,
+        val_fraction: float = 0.1,
+        seed: int = 0,
+        verbose: bool = False,
+    ) -> TrainingHistory:
         rng = np.random.default_rng(seed)
         self.x_mean, self.x_std = X.mean(axis=0), X.std(axis=0) + 1e-6
         n_val = int(len(X) * val_fraction)
         perm = rng.permutation(len(X))
-        Xv, Yv, Xt, Yt = X[perm[:n_val]], Y[perm[:n_val]], X[perm[n_val:]], Y[perm[n_val:]]
+        Xv, Yv, Xt, Yt = (
+            X[perm[:n_val]],
+            Y[perm[:n_val]],
+            X[perm[n_val:]],
+            Y[perm[n_val:]],
+        )
         m = [np.zeros_like(p) for p in self.W + self.b]
         v = [np.zeros_like(p) for p in self.W + self.b]
         hist, t0, step = TrainingHistory(), time.perf_counter(), 0
@@ -114,9 +133,13 @@ class Mlp:
                     mh, vh = m[i] / (1 - 0.9**step), v[i] / (1 - 0.999**step)
                     p -= lr * mh / (np.sqrt(vh) + 1e-8)
             hist.train_loss.append(float(np.mean(losses)))
-            hist.val_loss.append(float(np.mean((self.predict(Xv) - Yv) ** 2)) if n_val else float("nan"))
+            hist.val_loss.append(
+                float(np.mean((self.predict(Xv) - Yv) ** 2)) if n_val else float("nan")
+            )
             if verbose and (epoch % 10 == 0 or epoch == epochs - 1):
-                print(f"  epoch {epoch:3d}  train {hist.train_loss[-1]:.4f}  val {hist.val_loss[-1]:.4f}")
+                print(
+                    f"  epoch {epoch:3d}  train {hist.train_loss[-1]:.4f}  val {hist.val_loss[-1]:.4f}"
+                )
         hist.seconds = time.perf_counter() - t0
         return hist
 
@@ -137,8 +160,14 @@ class Mlp:
         return gW + gb, loss
 
     def to_arrays(self) -> dict[str, FloatArray]:
-        d = {f"W{i}": w for i, w in enumerate(self.W)} | {f"b{i}": b for i, b in enumerate(self.b)}
-        return d | {"x_mean": self.x_mean, "x_std": self.x_std, "sizes": np.asarray(self.sizes)}
+        d = {f"W{i}": w for i, w in enumerate(self.W)} | {
+            f"b{i}": b for i, b in enumerate(self.b)
+        }
+        return d | {
+            "x_mean": self.x_mean,
+            "x_std": self.x_std,
+            "sizes": np.asarray(self.sizes),
+        }
 
     @classmethod
     def from_arrays(cls, d: dict[str, FloatArray]) -> Mlp:
@@ -179,12 +208,22 @@ class ScanPoseRegressor:
         return np.column_stack((y[:, 0], y[:, 1], np.arctan2(y[:, 3], y[:, 2])))
 
     def propose(self, scan: Scan) -> Pose2D | None:
-        return Pose2D.from_array(self.predict_features(self.featurizer.from_scan(scan))[0])
+        return Pose2D.from_array(
+            self.predict_features(self.featurizer.from_scan(scan))[0]
+        )
 
     # ----- training ----------------------------------------------------------- #
-    def fit_from_map(self, grid: GridMap, lidar: LidarConfig, samples: int = 40000, epochs: int = 60,
-                     range_noise: float = 0.02, dropout: float = 0.05, seed: int = 0, verbose: bool = False
-                     ) -> RegressorReport:
+    def fit_from_map(
+        self,
+        grid: GridMap,
+        lidar: LidarConfig,
+        samples: int = 40000,
+        epochs: int = 60,
+        range_noise: float = 0.02,
+        dropout: float = 0.05,
+        seed: int = 0,
+        verbose: bool = False,
+    ) -> RegressorReport:
         rng = np.random.default_rng(seed)
         poses = FreeSpace(grid, clearance=0.2).sample(samples, rng)
         angles = lidar.angles()
@@ -193,14 +232,25 @@ class ScanPoseRegressor:
         for s in range(0, samples, 2000):  # ray cast in chunks (memory)
             z = caster.cast(poses[s : s + 2000], angles)
             z = z + rng.normal(0, range_noise, z.shape)
-            z[rng.random(z.shape) < dropout] = lidar.range_max  # simulated missing returns
+            z[rng.random(z.shape) < dropout] = (
+                lidar.range_max
+            )  # simulated missing returns
             F[s : s + 2000] = self.featurizer.transform(z, angles)
-        Y = np.column_stack((poses[:, 0], poses[:, 1], np.cos(poses[:, 2]), np.sin(poses[:, 2])))
+        Y = np.column_stack(
+            (poses[:, 0], poses[:, 1], np.cos(poses[:, 2]), np.sin(poses[:, 2]))
+        )
         hist = self.net.fit(F, Y, epochs=epochs, seed=seed, verbose=verbose)
         return self._validate(grid, lidar, caster, rng, hist.seconds, samples)
 
-    def _validate(self, grid: GridMap, lidar: LidarConfig, caster: RayCaster, rng: np.random.Generator,
-                  seconds: float, samples: int) -> RegressorReport:
+    def _validate(
+        self,
+        grid: GridMap,
+        lidar: LidarConfig,
+        caster: RayCaster,
+        rng: np.random.Generator,
+        seconds: float,
+        samples: int,
+    ) -> RegressorReport:
         poses = FreeSpace(grid, clearance=0.2).sample(2000, rng)
         angles = lidar.angles()
         z = caster.cast(poses, angles) + rng.normal(0, 0.01, (len(poses), angles.size))
@@ -211,18 +261,38 @@ class ScanPoseRegressor:
         inference_us = 1e6 * (time.perf_counter() - t0) / 200
         pred = self.predict_features(F)
         pos_err = np.hypot(pred[:, 0] - poses[:, 0], pred[:, 1] - poses[:, 1])
-        th_err = np.degrees(np.abs(np.arctan2(np.sin(pred[:, 2] - poses[:, 2]), np.cos(pred[:, 2] - poses[:, 2]))))
-        return RegressorReport(samples, self.net.num_params, seconds, float(np.median(pos_err)),
-                               float(np.percentile(pos_err, 90)), float(np.median(th_err)), inference_us)
+        th_err = np.degrees(
+            np.abs(
+                np.arctan2(
+                    np.sin(pred[:, 2] - poses[:, 2]), np.cos(pred[:, 2] - poses[:, 2])
+                )
+            )
+        )
+        return RegressorReport(
+            samples,
+            self.net.num_params,
+            seconds,
+            float(np.median(pos_err)),
+            float(np.percentile(pos_err, 90)),
+            float(np.median(th_err)),
+            inference_us,
+        )
 
     # ----- persistence ---------------------------------------------------------- #
     def save(self, path: str | Path) -> Path:
         out = Path(path).expanduser()
         out.parent.mkdir(parents=True, exist_ok=True)
-        np.savez(out, sectors=self.featurizer.sectors, range_max=self.featurizer.range_max, **self.net.to_arrays())
+        np.savez(
+            out,
+            sectors=self.featurizer.sectors,
+            range_max=self.featurizer.range_max,
+            **self.net.to_arrays(),
+        )
         return out if out.suffix == ".npz" else out.with_suffix(out.suffix + ".npz")
 
     @classmethod
     def load(cls, path: str | Path) -> ScanPoseRegressor:
         d = dict(np.load(Path(path).expanduser()))
-        return cls(ScanFeaturizer(int(d["sectors"]), float(d["range_max"])), Mlp.from_arrays(d))
+        return cls(
+            ScanFeaturizer(int(d["sectors"]), float(d["range_max"])), Mlp.from_arrays(d)
+        )

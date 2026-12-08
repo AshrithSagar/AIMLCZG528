@@ -36,7 +36,9 @@ class Angle:
     def circular_mean(theta: FloatArray, weights: FloatArray | None = None) -> float:
         """Mean of angles (does not break at the +-pi seam)."""
         w = np.ones_like(theta) if weights is None else weights
-        return math.atan2(float(np.sum(w * np.sin(theta))), float(np.sum(w * np.cos(theta))))
+        return math.atan2(
+            float(np.sum(w * np.sin(theta))), float(np.sum(w * np.cos(theta)))
+        )
 
 
 @dataclass(frozen=True, slots=True)

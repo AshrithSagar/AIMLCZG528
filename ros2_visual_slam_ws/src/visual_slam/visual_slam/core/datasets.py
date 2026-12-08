@@ -89,13 +89,20 @@ class TumSequence(RgbdSequence):
 
     DEPTH_FACTOR = 5000.0
 
-    def __init__(self, folder: str | Path, camera: PinholeCamera | None = None, max_dt: float = 0.02) -> None:
+    def __init__(
+        self,
+        folder: str | Path,
+        camera: PinholeCamera | None = None,
+        max_dt: float = 0.02,
+    ) -> None:
         self.root = Path(folder).expanduser()
         self.name = self.root.name
         self.camera = camera or self._guess_camera()
         rgb = TumAssociation.read_list(self.root / "rgb.txt")
         dep = TumAssociation.read_list(self.root / "depth.txt")
-        pairs = TumAssociation.associate(np.array([r[0] for r in rgb]), np.array([d[0] for d in dep]), max_dt)
+        pairs = TumAssociation.associate(
+            np.array([r[0] for r in rgb]), np.array([d[0] for d in dep]), max_dt
+        )
         self.items = [(rgb[i][0], rgb[i][1][0], dep[k][1][0]) for i, k in pairs]
         self.gt_stamps, self.gt_poses = self._read_groundtruth()
 
@@ -110,7 +117,10 @@ class TumSequence(RgbdSequence):
             return np.zeros(0), []
         rows = TumAssociation.read_list(path)
         stamps = np.array([r[0] for r in rows])
-        poses = [SE3.from_quaternion(np.array(r[1][3:7], float), np.array(r[1][0:3], float)) for r in rows]
+        poses = [
+            SE3.from_quaternion(np.array(r[1][3:7], float), np.array(r[1][0:3], float))
+            for r in rows
+        ]
         return stamps, poses
 
     def __len__(self) -> int:
@@ -122,14 +132,21 @@ class TumSequence(RgbdSequence):
     def frame(self, i: int) -> RgbdFrame:
         t, rgb_rel, depth_rel = self.items[i]
         bgr = cv2.imread(str(self.root / rgb_rel), cv2.IMREAD_COLOR)
-        depth = cv2.imread(str(self.root / depth_rel), cv2.IMREAD_UNCHANGED).astype(np.float32) / self.DEPTH_FACTOR
+        depth = (
+            cv2.imread(str(self.root / depth_rel), cv2.IMREAD_UNCHANGED).astype(
+                np.float32
+            )
+            / self.DEPTH_FACTOR
+        )
         return RgbdFrame(t, cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB), depth)
 
     def ground_truth(self, i: int) -> SE3 | None:
         if not self.gt_poses:
             return None
         k = int(np.argmin(np.abs(self.gt_stamps - self.stamp(i))))
-        return self.gt_poses[k] if abs(self.gt_stamps[k] - self.stamp(i)) < 0.02 else None
+        return (
+            self.gt_poses[k] if abs(self.gt_stamps[k] - self.stamp(i)) < 0.02 else None
+        )
 
 
 class TumExporter:
@@ -140,23 +157,37 @@ class TumExporter:
         root = Path(folder).expanduser()
         (root / "rgb").mkdir(parents=True, exist_ok=True)
         (root / "depth").mkdir(parents=True, exist_ok=True)
-        rgb_lines, dep_lines, gt_lines = ["# color images"], ["# depth maps"], ["# timestamp tx ty tz qx qy qz qw"]
+        rgb_lines, dep_lines, gt_lines = (
+            ["# color images"],
+            ["# depth maps"],
+            ["# timestamp tx ty tz qx qy qz qw"],
+        )
         for i in range(0, len(seq), every):
             f = seq.frame(i)
             name = f"{f.stamp:.6f}.png"
-            cv2.imwrite(str(root / "rgb" / name), cv2.cvtColor(f.rgb, cv2.COLOR_RGB2BGR))
-            cv2.imwrite(str(root / "depth" / name), np.round(f.depth * TumSequence.DEPTH_FACTOR).astype(np.uint16))
+            cv2.imwrite(
+                str(root / "rgb" / name), cv2.cvtColor(f.rgb, cv2.COLOR_RGB2BGR)
+            )
+            cv2.imwrite(
+                str(root / "depth" / name),
+                np.round(f.depth * TumSequence.DEPTH_FACTOR).astype(np.uint16),
+            )
             rgb_lines.append(f"{f.stamp:.6f} rgb/{name}")
             dep_lines.append(f"{f.stamp:.6f} depth/{name}")
             gt = seq.ground_truth(i)
             if gt is not None:
                 q = gt.quaternion()
-                gt_lines.append(f"{f.stamp:.6f} " + " ".join(f"{v:.6f}" for v in (*gt.translation, *q)))
+                gt_lines.append(
+                    f"{f.stamp:.6f} "
+                    + " ".join(f"{v:.6f}" for v in (*gt.translation, *q))
+                )
         (root / "rgb.txt").write_text("\n".join(rgb_lines) + "\n")
         (root / "depth.txt").write_text("\n".join(dep_lines) + "\n")
         (root / "groundtruth.txt").write_text("\n".join(gt_lines) + "\n")
         c = seq.camera
-        (root / "camera.txt").write_text(f"fx fy cx cy width height\n{c.fx} {c.fy} {c.cx} {c.cy} {c.width} {c.height}\n")
+        (root / "camera.txt").write_text(
+            f"fx fy cx cy width height\n{c.fx} {c.fy} {c.cx} {c.cy} {c.width} {c.height}\n"
+        )
         return root
 
 
@@ -167,10 +198,19 @@ class SequenceFactory:
             return SyntheticSource()
         if source == "tum":
             folder = Path(path).expanduser()
-            cam_file = folder / "camera.txt"  # written by TumExporter (synthetic exported to disk)
+            cam_file = (
+                folder / "camera.txt"
+            )  # written by TumExporter (synthetic exported to disk)
             cam = None
             if cam_file.is_file():
                 fx, fy, cx, cy, w, h = cam_file.read_text().splitlines()[1].split()
-                cam = PinholeCamera(float(fx), float(fy), float(cx), float(cy), int(float(w)), int(float(h)))
+                cam = PinholeCamera(
+                    float(fx),
+                    float(fy),
+                    float(cx),
+                    float(cy),
+                    int(float(w)),
+                    int(float(h)),
+                )
             return TumSequence(folder, cam)
         raise ValueError(f"unknown source '{source}' (expected 'synthetic' or 'tum')")

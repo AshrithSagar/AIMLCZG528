@@ -25,7 +25,9 @@ class CostConfig:
     resolution: float = 0.1
     robot_radius: float = 0.25  # lethal inflation
     soft_band: float = 0.4  # metres beyond the lethal zone with extra cost
-    soft_weight: float = 2.0  # cost multiplier at the edge of the lethal zone (decays to 1)
+    soft_weight: float = (
+        2.0  # cost multiplier at the edge of the lethal zone (decays to 1)
+    )
     obstacle_radius: float = 0.25  # moving obstacles (people)
 
 
@@ -33,7 +35,10 @@ class PlanningGrid:
     """8-connected cost grid. `lethal[r, c]` = impassable, `cost[r, c]` >= 1 = traversal multiplier."""
 
     NEIGHBOURS: tuple[tuple[int, int, float], ...] = tuple(
-        (dr, dc, math.hypot(dr, dc)) for dr in (-1, 0, 1) for dc in (-1, 0, 1) if (dr, dc) != (0, 0)
+        (dr, dc, math.hypot(dr, dc))
+        for dr in (-1, 0, 1)
+        for dc in (-1, 0, 1)
+        if (dr, dc) != (0, 0)
     )
 
     def __init__(self, world: GridMap, config: CostConfig = CostConfig()) -> None:
@@ -46,7 +51,9 @@ class PlanningGrid:
         ys = self.y0 + (np.arange(self.rows) + 0.5) * self.res
         cx, cy = np.meshgrid(xs, ys)
         self.centres = np.stack((cx, cy), axis=-1)  # (R, C, 2)
-        self.static_dist = world.distance_to_nearest(cx.ravel(), cy.ravel(), cap=10.0).reshape(self.rows, self.cols)
+        self.static_dist = world.distance_to_nearest(
+            cx.ravel(), cy.ravel(), cap=10.0
+        ).reshape(self.rows, self.cols)
         self.static_lethal = self.static_dist < config.robot_radius
         self.static_cost = self._soft_cost(self.static_dist)
         self.obstacles = np.zeros((0, 2))
@@ -81,11 +88,18 @@ class PlanningGrid:
         centres = np.asarray(centres, dtype=np.float64).reshape(-1, 2)
         lethal, cost = self.static_lethal.copy(), self.static_cost.copy()
         if len(centres):
-            d = np.min(np.linalg.norm(self.centres[:, :, None, :] - centres[None, None], axis=-1), axis=-1)
+            d = np.min(
+                np.linalg.norm(
+                    self.centres[:, :, None, :] - centres[None, None], axis=-1
+                ),
+                axis=-1,
+            )
             d = d - self.cfg.obstacle_radius
             lethal |= d < self.cfg.robot_radius
             cost = np.maximum(cost, self._soft_cost(d))
-        diff = (lethal != self.lethal) | (np.abs(cost - self.cost) > 1e-9)  # D* Lite needs every edge-cost change
+        diff = (lethal != self.lethal) | (
+            np.abs(cost - self.cost) > 1e-9
+        )  # D* Lite needs every edge-cost change
         changed = {(int(r), int(c)) for r, c in zip(*np.nonzero(diff))}
         self.obstacles, self.lethal, self.cost = centres, lethal, cost
         return changed
@@ -94,9 +108,13 @@ class PlanningGrid:
     def segment_free(self, a: FloatArray, b: FloatArray) -> bool:
         n = max(2, int(math.ceil(np.linalg.norm(np.subtract(b, a)) / (self.res / 2))))
         t = np.linspace(0.0, 1.0, n)[:, None]
-        return bool(self.is_free_xy(np.asarray(a) + t * (np.asarray(b) - np.asarray(a))).all())
+        return bool(
+            self.is_free_xy(np.asarray(a) + t * (np.asarray(b) - np.asarray(a))).all()
+        )
 
-    def path_free(self, path: FloatArray, from_index: int = 0, horizon: float = math.inf) -> bool:
+    def path_free(
+        self, path: FloatArray, from_index: int = 0, horizon: float = math.inf
+    ) -> bool:
         travelled = 0.0
         for i in range(from_index, len(path) - 1):
             if not self.segment_free(path[i], path[i + 1]):
@@ -121,7 +139,13 @@ class PlanningGrid:
         c = np.clip(((xy[:, 0] - self.x0) // self.res).astype(int), 0, self.cols - 1)
         d = self.static_dist[r, c]
         if len(self.obstacles):
-            dyn = np.min(np.linalg.norm(xy[:, None, :] - self.obstacles[None], axis=-1), axis=1) - self.cfg.obstacle_radius
+            dyn = (
+                np.min(
+                    np.linalg.norm(xy[:, None, :] - self.obstacles[None], axis=-1),
+                    axis=1,
+                )
+                - self.cfg.obstacle_radius
+            )
             d = np.minimum(d, dyn)
         return d
 
@@ -130,8 +154,12 @@ class PlanningGrid:
         band = np.clip((d - c.robot_radius) / c.soft_band, 0.0, 1.0)
         return 1.0 + (c.soft_weight - 1.0) * (1.0 - band)
 
-    def random_free_xy(self, rng: np.random.Generator, min_clearance: float = 0.35) -> tuple[float, float]:
-        free = np.argwhere((~self.static_lethal) & (self.static_dist > min_clearance) & self._inside())
+    def random_free_xy(
+        self, rng: np.random.Generator, min_clearance: float = 0.35
+    ) -> tuple[float, float]:
+        free = np.argwhere(
+            (~self.static_lethal) & (self.static_dist > min_clearance) & self._inside()
+        )
         r, c = free[rng.integers(len(free))]
         return self.to_world((int(r), int(c)))
 
@@ -140,6 +168,12 @@ class PlanningGrid:
         from scipy.ndimage import label  # noqa: PLC0415
 
         labels, n = label(~self.static_lethal)
-        border = set(np.unique(np.concatenate((labels[0], labels[-1], labels[:, 0], labels[:, -1])))) - {0}
-        sizes = [(int((labels == k).sum()), k) for k in range(1, n + 1) if k not in border]
+        border = set(
+            np.unique(
+                np.concatenate((labels[0], labels[-1], labels[:, 0], labels[:, -1]))
+            )
+        ) - {0}
+        sizes = [
+            (int((labels == k).sum()), k) for k in range(1, n + 1) if k not in border
+        ]
         return labels == max(sizes)[1] if sizes else ~self.static_lethal

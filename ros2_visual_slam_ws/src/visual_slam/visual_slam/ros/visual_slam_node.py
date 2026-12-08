@@ -60,7 +60,9 @@ class VisualSlamNode(VslamNodeBase):
         self.publish_tf = self.param("publish_tf", True)
         self.base_frame = self.param("base_frame", Frames.CAMERA)
         self.map_period = self.param("map_publish_period", 2.0)
-        self.output_dir = FsPath(self.param("output_dir", str(FsPath.home() / "vslam_results"))).expanduser()
+        self.output_dir = FsPath(
+            self.param("output_dir", str(FsPath.home() / "vslam_results"))
+        ).expanduser()
 
         self.bridge = CvBridge()
         self.pipeline: VisualSlamPipeline | None = None
@@ -72,29 +74,53 @@ class VisualSlamNode(VslamNodeBase):
         self.t_first: float | None = None
         self.last_map_pub = 0.0
 
-        subs = [message_filters.Subscriber(self, Image, "/camera/color/image_raw", qos_profile=QoS.images()),
-                message_filters.Subscriber(self, Image, "/camera/depth/image_rect_raw", qos_profile=QoS.images()),
-                message_filters.Subscriber(self, CameraInfo, "/camera/color/camera_info", qos_profile=QoS.images())]
-        self.sync = message_filters.ApproximateTimeSynchronizer(subs, queue_size=10, slop=self.param("sync_slop", 0.05))
+        subs = [
+            message_filters.Subscriber(
+                self, Image, "/camera/color/image_raw", qos_profile=QoS.images()
+            ),
+            message_filters.Subscriber(
+                self, Image, "/camera/depth/image_rect_raw", qos_profile=QoS.images()
+            ),
+            message_filters.Subscriber(
+                self, CameraInfo, "/camera/color/camera_info", qos_profile=QoS.images()
+            ),
+        ]
+        self.sync = message_filters.ApproximateTimeSynchronizer(
+            subs, queue_size=10, slop=self.param("sync_slop", 0.05)
+        )
         self.sync.registerCallback(self._on_rgbd)
         # count *every* colour frame, so we can report how many the SLAM had to drop
-        self.create_subscription(Image, "/camera/color/image_raw", self._count, QoS.images())
+        self.create_subscription(
+            Image, "/camera/color/image_raw", self._count, QoS.images()
+        )
 
         self.tf = TransformBroadcaster(self)
         self.odom_pub = self.create_publisher(Odometry, "/vslam/odometry", 10)
         self.path_pub = self.create_publisher(Path, "/vslam/path", 10)
-        self.opt_path_pub = self.create_publisher(Path, "/vslam/optimized_path", QoS.latched())
+        self.opt_path_pub = self.create_publisher(
+            Path, "/vslam/optimized_path", QoS.latched()
+        )
         self.kf_pub = self.create_publisher(PoseArray, "/vslam/keyframes", 10)
-        self.points_pub = self.create_publisher(PointCloud2, "/vslam/map/points", QoS.latched())
-        self.dense_pub = self.create_publisher(PointCloud2, "/vslam/map/dense", QoS.latched())
-        self.loop_pub = self.create_publisher(MarkerArray, "/vslam/loop_closures", QoS.latched())
-        self.debug_pub = self.create_publisher(Image, "/vslam/debug/features", QoS.images())
+        self.points_pub = self.create_publisher(
+            PointCloud2, "/vslam/map/points", QoS.latched()
+        )
+        self.dense_pub = self.create_publisher(
+            PointCloud2, "/vslam/map/dense", QoS.latched()
+        )
+        self.loop_pub = self.create_publisher(
+            MarkerArray, "/vslam/loop_closures", QoS.latched()
+        )
+        self.debug_pub = self.create_publisher(
+            Image, "/vslam/debug/features", QoS.images()
+        )
         self.create_service(Trigger, "~/save_trajectory", self._on_save)
         self.create_service(Trigger, "~/reset", self._on_reset)
         self.create_timer(self.param("report_period", 5.0), self._report)
-        self.get_logger().info(f"Visual SLAM: {self.config.label} (features+matcher@place_recognition), "
-                               f"device={self.config.device}, loop_closure={self.config.loop_closure}; "
-                               "waiting for RGB-D frames ...")
+        self.get_logger().info(
+            f"Visual SLAM: {self.config.label} (features+matcher@place_recognition), "
+            f"device={self.config.device}, loop_closure={self.config.loop_closure}; "
+            "waiting for RGB-D frames ..."
+        )
 
     # ----- input ---------------------------------------------------------- #
     def _count(self, _msg: Image) -> None:
@@ -103,11 +129,17 @@ class VisualSlamNode(VslamNodeBase):
     def _on_rgbd(self, color: Image, depth: Image, info: CameraInfo) -> None:
         if self.pipeline is None:
             cam = PinholeCamera.from_k(info.k, info.width, info.height)
-            self.pipeline = VisualSlamPipeline(cam, self.config)  # loads any learned model here (first frame)
-            self.get_logger().info(f"Camera from CameraInfo: {cam}; models on {self.pipeline.extractor.device}")
-        frame = RgbdFrame(RosConv.stamp_to_sec(color.header.stamp),
-                          self.bridge.imgmsg_to_cv2(color, desired_encoding="rgb8"),
-                          self._depth_metres(depth))
+            self.pipeline = VisualSlamPipeline(
+                cam, self.config
+            )  # loads any learned model here (first frame)
+            self.get_logger().info(
+                f"Camera from CameraInfo: {cam}; models on {self.pipeline.extractor.device}"
+            )
+        frame = RgbdFrame(
+            RosConv.stamp_to_sec(color.header.stamp),
+            self.bridge.imgmsg_to_cv2(color, desired_encoding="rgb8"),
+            self._depth_metres(depth),
+        )
         t0 = time.perf_counter()
         result = self.pipeline.process(frame)
         result.timings_ms["callback_ms"] = 1000 * (time.perf_counter() - t0)
@@ -129,37 +161,62 @@ class VisualSlamNode(VslamNodeBase):
         stamp = color.header.stamp
         T_map_body = MapConvention.pose(r.pose)  # the estimate is of the optical frame
         if self.publish_tf:
-            self.tf.sendTransform(RosConv.transform(T_map_body, Frames.MAP, self.base_frame, stamp))
+            self.tf.sendTransform(
+                RosConv.transform(T_map_body, Frames.MAP, self.base_frame, stamp)
+            )
         odom = Odometry()
-        odom.header.stamp, odom.header.frame_id, odom.child_frame_id = stamp, Frames.MAP, self.base_frame
+        odom.header.stamp, odom.header.frame_id, odom.child_frame_id = (
+            stamp,
+            Frames.MAP,
+            self.base_frame,
+        )
         odom.pose.pose = RosConv.pose(T_map_body)
         self.odom_pub.publish(odom)
 
         self.live_poses.append(T_map_body)
         self.live_stamps.append(stamp)
-        self.path_pub.publish(RosConv.path(self.live_poses[::2], self.live_stamps[::2], Frames.MAP))
+        self.path_pub.publish(
+            RosConv.path(self.live_poses[::2], self.live_stamps[::2], Frames.MAP)
+        )
         self.debug_pub.publish(self._debug_image(color, r))
 
         now = time.monotonic()
-        if r.loop_closed or (r.new_keyframe and now - self.last_map_pub > self.map_period):
+        if r.loop_closed or (
+            r.new_keyframe and now - self.last_map_pub > self.map_period
+        ):
             self._publish_map(stamp)
             self.last_map_pub = now
         if r.loop_closed:
-            self.get_logger().info(f"Loop closed! ({len(self.pipeline.map.loop_edges)} total), pose graph optimised")
+            self.get_logger().info(
+                f"Loop closed! ({len(self.pipeline.map.loop_edges)} total), pose graph optimised"
+            )
 
     def _publish_map(self, stamp) -> None:  # noqa: ANN001
         assert self.pipeline is not None
         kmap = self.pipeline.map
-        self.points_pub.publish(RosConv.point_cloud(MapConvention.points(kmap.sparse_points()), Frames.MAP, stamp))
-        pts, cols = kmap.dense_points(self.pipeline.camera, stride=self.param("dense_stride", 8))
-        self.dense_pub.publish(RosConv.point_cloud(MapConvention.points(pts), Frames.MAP, stamp, cols))
+        self.points_pub.publish(
+            RosConv.point_cloud(
+                MapConvention.points(kmap.sparse_points()), Frames.MAP, stamp
+            )
+        )
+        pts, cols = kmap.dense_points(
+            self.pipeline.camera, stride=self.param("dense_stride", 8)
+        )
+        self.dense_pub.publish(
+            RosConv.point_cloud(MapConvention.points(pts), Frames.MAP, stamp, cols)
+        )
         kfs = PoseArray()
         kfs.header.frame_id, kfs.header.stamp = Frames.MAP, stamp
         kfs.poses = [RosConv.pose(MapConvention.pose(k.pose)) for k in kmap.keyframes]
         self.kf_pub.publish(kfs)
         traj = self.pipeline.trajectory()
-        self.opt_path_pub.publish(RosConv.path([MapConvention.pose(p) for p in traj.poses[::2]],
-                                               self.live_stamps[: len(traj.poses)][::2], Frames.MAP))
+        self.opt_path_pub.publish(
+            RosConv.path(
+                [MapConvention.pose(p) for p in traj.poses[::2]],
+                self.live_stamps[: len(traj.poses)][::2],
+                Frames.MAP,
+            )
+        )
         self.loop_pub.publish(self._loop_markers(stamp))
 
     def _loop_markers(self, stamp) -> MarkerArray:  # noqa: ANN001
@@ -178,10 +235,14 @@ class VisualSlamNode(VslamNodeBase):
 
     def _debug_image(self, color: Image, r: FrameResult) -> Image:
         assert self.pipeline is not None
-        img = cv2.cvtColor(self.bridge.imgmsg_to_cv2(color, desired_encoding="rgb8"), cv2.COLOR_RGB2BGR)
+        img = cv2.cvtColor(
+            self.bridge.imgmsg_to_cv2(color, desired_encoding="rgb8"), cv2.COLOR_RGB2BGR
+        )
         feats = self.pipeline.last_features
-        colour = (0, 0, 255) if r.new_keyframe else (0, 255, 0)  # red dots = this frame became a keyframe
-        for u, v in (feats.keypoints if feats is not None else []):
+        colour = (
+            (0, 0, 255) if r.new_keyframe else (0, 255, 0)
+        )  # red dots = this frame became a keyframe
+        for u, v in feats.keypoints if feats is not None else []:
             cv2.circle(img, (int(u), int(v)), 2, colour, -1)
         txt = f"{self.config.label} {r.state.value} inl {r.inliers}/{r.matches} {r.timings_ms['total_ms']:.0f} ms"
         cv2.putText(img, txt, (5, 15), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (0, 255, 255), 1)
@@ -196,32 +257,56 @@ class VisualSlamNode(VslamNodeBase):
         elapsed = max(time.monotonic() - (self.t_first or time.monotonic()), 1e-6)
         means = {k: float(np.mean(v[-100:])) for k, v in self.timings.items()}
         self.diagnostics.publish(
-            {"config": self.config.label, "device": self.pipeline.extractor.device,
-             "processed_fps": self.processed / elapsed, "input_fps": self.received / elapsed,
-             "dropped_pct": 100.0 * (1 - self.processed / max(self.received, 1)),
-             **{k: v for k, v in means.items()},
-             "keyframes": len(self.pipeline.map.keyframes), "loops": len(self.pipeline.map.loop_edges)},
+            {
+                "config": self.config.label,
+                "device": self.pipeline.extractor.device,
+                "processed_fps": self.processed / elapsed,
+                "input_fps": self.received / elapsed,
+                "dropped_pct": 100.0 * (1 - self.processed / max(self.received, 1)),
+                **{k: v for k, v in means.items()},
+                "keyframes": len(self.pipeline.map.keyframes),
+                "loops": len(self.pipeline.map.loop_edges),
+            },
             message="processed_fps < input_fps means this machine cannot keep up (frames are dropped)",
         )
 
-    def _on_save(self, _req: Trigger.Request, resp: Trigger.Response) -> Trigger.Response:
+    def _on_save(
+        self, _req: Trigger.Request, resp: Trigger.Response
+    ) -> Trigger.Response:
         if self.pipeline is None:
             resp.success, resp.message = False, "no frames processed yet"
             return resp
-        path = self.pipeline.trajectory().write_tum(self.output_dir / f"vslam_{self.config.label}.tum")
-        resp.success, resp.message = True, f"wrote {path} (optical-frame poses, TUM format)"
+        path = self.pipeline.trajectory().write_tum(
+            self.output_dir / f"vslam_{self.config.label}.tum"
+        )
+        resp.success, resp.message = (
+            True,
+            f"wrote {path} (optical-frame poses, TUM format)",
+        )
         return resp
 
-    def _on_reset(self, _req: Trigger.Request, resp: Trigger.Response) -> Trigger.Response:
-        self.pipeline, self.live_poses, self.live_stamps, self.timings = None, [], [], {}
+    def _on_reset(
+        self, _req: Trigger.Request, resp: Trigger.Response
+    ) -> Trigger.Response:
+        self.pipeline, self.live_poses, self.live_stamps, self.timings = (
+            None,
+            [],
+            [],
+            {},
+        )
         self.processed = self.received = 0
         self.t_first = None
-        resp.success, resp.message = True, "SLAM reset; will re-initialise on the next frame"
+        resp.success, resp.message = (
+            True,
+            "SLAM reset; will re-initialise on the next frame",
+        )
         return resp
 
     def on_shutdown(self) -> None:
         if self.pipeline is not None and self.processed:
             try:
-                self.pipeline.trajectory().write_tum(self.output_dir / f"vslam_{self.config.label}.tum")
+                self.pipeline.trajectory().write_tum(
+                    self.output_dir / f"vslam_{self.config.label}.tum"
+                )
             except OSError as exc:
                 print(f"visual_slam_node: could not save trajectory: {exc}")

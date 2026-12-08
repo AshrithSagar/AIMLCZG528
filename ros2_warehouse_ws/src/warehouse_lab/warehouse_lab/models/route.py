@@ -42,7 +42,9 @@ class PatrolRoute:
 class RouteFollower:
     """Plays a list of moves at a fixed speed: one velocity command per tick of `dt` seconds."""
 
-    def __init__(self, moves: list[Move], speed: float = 0.3, turn_speed: float = 0.5) -> None:
+    def __init__(
+        self, moves: list[Move], speed: float = 0.3, turn_speed: float = 0.5
+    ) -> None:
         self.moves, self.speed, self.turn_speed = moves, speed, turn_speed
         self.index, self.elapsed = 0, 0.0
 
@@ -56,7 +58,10 @@ class RouteFollower:
             return VelocityCommand(0.0, 0.0, dt)
         move = self.moves[self.index]
         if move.distance:
-            u, duration = VelocityCommand(self.speed, 0.0, dt), move.distance / self.speed
+            u, duration = (
+                VelocityCommand(self.speed, 0.0, dt),
+                move.distance / self.speed,
+            )
         else:
             u = VelocityCommand(0.0, math.copysign(self.turn_speed, move.angle), dt)
             duration = abs(move.angle) / self.turn_speed

@@ -24,7 +24,11 @@ RGBA = tuple[float, float, float, float]
 class Heatmap:
     """A colour for a value in [0, 1]: dark purple (unlikely) -> red -> yellow (likely)."""
 
-    STOPS: tuple[tuple[float, float, float], ...] = ((0.15, 0.05, 0.35), (0.85, 0.20, 0.25), (1.0, 0.95, 0.25))
+    STOPS: tuple[tuple[float, float, float], ...] = (
+        (0.15, 0.05, 0.35),
+        (0.85, 0.20, 0.25),
+        (1.0, 0.95, 0.25),
+    )
 
     @classmethod
     def rgba(cls, value: float, alpha: float = 0.85) -> RGBA:
@@ -56,9 +60,17 @@ class WarehouseNode(Node):
 
     def __init__(self, name: str) -> None:
         super().__init__(name)
-        default_map = Path(get_package_share_directory("warehouse_description")) / "config" / "warehouse.yaml"
+        default_map = (
+            Path(get_package_share_directory("warehouse_description"))
+            / "config"
+            / "warehouse.yaml"
+        )
         self.world = WarehouseMap.from_yaml(self.param("map_file", str(default_map)))
-        self.start_pose = Pose2D(self.param("start_x", 1.5), self.param("start_y", 1.2), self.param("start_theta", 0.0))
+        self.start_pose = Pose2D(
+            self.param("start_x", 1.5),
+            self.param("start_y", 1.2),
+            self.param("start_theta", 0.0),
+        )
 
     def param(self, name: str, default: Any) -> Any:
         """Declare a parameter (once) and return its current value. Calling it again picks up `ros2 param set`."""
@@ -118,7 +130,9 @@ class Convert:
     @staticmethod
     def scan(msg: LaserScan) -> Scan:
         angles = msg.angle_min + msg.angle_increment * np.arange(len(msg.ranges))
-        ranges = np.nan_to_num(np.asarray(msg.ranges, dtype=float), posinf=msg.range_max, nan=msg.range_max)
+        ranges = np.nan_to_num(
+            np.asarray(msg.ranges, dtype=float), posinf=msg.range_max, nan=msg.range_max
+        )
         return Scan(angles, np.clip(ranges, 0.0, msg.range_max), float(msg.range_max))
 
     @staticmethod
@@ -133,7 +147,9 @@ class Convert:
         return msg
 
     @staticmethod
-    def occupancy_grid(world: WarehouseMap, resolution: float, stamp, frame: str) -> OccupancyGrid:
+    def occupancy_grid(
+        world: WarehouseMap, resolution: float, stamp, frame: str
+    ) -> OccupancyGrid:
         grid = world.occupancy(resolution)
         msg = OccupancyGrid()
         msg.header.stamp, msg.header.frame_id = stamp, frame
@@ -169,17 +185,27 @@ class MarkerMaker:
     ) -> Marker:
         m = self._marker(ns, 0, Marker.LINE_LIST, rgba, width)
         for a, b in segments:
-            m.points += [Point(x=float(a[0]), y=float(a[1]), z=z), Point(x=float(b[0]), y=float(b[1]), z=z)]
+            m.points += [
+                Point(x=float(a[0]), y=float(a[1]), z=z),
+                Point(x=float(b[0]), y=float(b[1]), z=z),
+            ]
         return m
 
     def spheres(
-        self, ns: str, points: list[tuple[float, float]], rgba: RGBA, size: float = 0.1, z: float = 0.1
+        self,
+        ns: str,
+        points: list[tuple[float, float]],
+        rgba: RGBA,
+        size: float = 0.1,
+        z: float = 0.1,
     ) -> Marker:
         m = self._marker(ns, 0, Marker.SPHERE_LIST, rgba, size)
         m.points = [Point(x=float(x), y=float(y), z=z) for x, y in points]
         return m
 
-    def arrow(self, ns: str, mid: int, pose: Pose2D, rgba: RGBA, length: float = 0.4) -> Marker:
+    def arrow(
+        self, ns: str, mid: int, pose: Pose2D, rgba: RGBA, length: float = 0.4
+    ) -> Marker:
         m = self._marker(ns, mid, Marker.ARROW, rgba, 0.06)
         m.scale.x, m.scale.y, m.scale.z = length, 0.06, 0.06
         m.pose = Convert.pose_msg(pose, z=0.15)
@@ -196,13 +222,31 @@ class MarkerMaker:
         z: float = 0.6,
     ) -> Marker:
         m = self._marker(ns, mid, Marker.TEXT_VIEW_FACING, rgba, size)
-        m.pose.position.x, m.pose.position.y, m.pose.position.z = float(xy[0]), float(xy[1]), z
+        m.pose.position.x, m.pose.position.y, m.pose.position.z = (
+            float(xy[0]),
+            float(xy[1]),
+            z,
+        )
         m.text = text
         return m
 
-    def box(self, ns: str, mid: int, x: float, y: float, sx: float, sy: float, height: float, rgba: RGBA) -> Marker:
+    def box(
+        self,
+        ns: str,
+        mid: int,
+        x: float,
+        y: float,
+        sx: float,
+        sy: float,
+        height: float,
+        rgba: RGBA,
+    ) -> Marker:
         m = self._marker(ns, mid, Marker.CUBE, rgba, 1.0)
-        m.pose.position.x, m.pose.position.y, m.pose.position.z = float(x), float(y), height / 2
+        m.pose.position.x, m.pose.position.y, m.pose.position.z = (
+            float(x),
+            float(y),
+            height / 2,
+        )
         m.scale.x, m.scale.y, m.scale.z = float(sx), float(sy), height
         return m
 
@@ -216,7 +260,9 @@ class MarkerMaker:
 class PathTrail:
     """Keeps the last poses as a nav_msgs/Path, for drawing a trajectory in RViz."""
 
-    def __init__(self, frame: str, max_length: int = 2000, min_step: float = 0.02) -> None:
+    def __init__(
+        self, frame: str, max_length: int = 2000, min_step: float = 0.02
+    ) -> None:
         self.msg = PathMsg()
         self.msg.header.frame_id = frame
         self.max_length, self.min_step = max_length, min_step

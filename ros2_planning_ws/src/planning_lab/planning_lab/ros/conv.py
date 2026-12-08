@@ -18,9 +18,18 @@ class PlanningConv:
     @classmethod
     def planning_grid(cls, msg: OccupancyGrid) -> PlanningGrid:
         info = msg.info
-        occ = np.asarray(msg.data, dtype=np.int16).reshape(info.height, info.width) >= cls.OCCUPIED
-        return PlanningGrid(GridMap(occ, info.resolution, (info.origin.position.x, info.origin.position.y)))
+        occ = (
+            np.asarray(msg.data, dtype=np.int16).reshape(info.height, info.width)
+            >= cls.OCCUPIED
+        )
+        return PlanningGrid(
+            GridMap(
+                occ, info.resolution, (info.origin.position.x, info.origin.position.y)
+            )
+        )
 
     @staticmethod
     def points(msg: PoseArray) -> FloatArray:
-        return np.array([[p.position.x, p.position.y] for p in msg.poses], dtype=np.float64).reshape(-1, 2)
+        return np.array(
+            [[p.position.x, p.position.y] for p in msg.poses], dtype=np.float64
+        ).reshape(-1, 2)

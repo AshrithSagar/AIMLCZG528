@@ -51,7 +51,9 @@ class BeamModelParams:
     z_max: float = 0.05
     z_rand: float = 0.05
     sigma_hit: float = 0.10  # m: spread of a correct reading around z_e
-    lambda_short: float = 0.5  # 1/m: how fast unexpected short readings become less likely
+    lambda_short: float = (
+        0.5  # 1/m: how fast unexpected short readings become less likely
+    )
 
 
 class BeamModel(SensorModel):
@@ -64,7 +66,9 @@ class BeamModel(SensorModel):
         rand   unexplained noise                           uniform over [0, max_range]
     """
 
-    def __init__(self, world: WarehouseMap, params: BeamModelParams | None = None) -> None:
+    def __init__(
+        self, world: WarehouseMap, params: BeamModelParams | None = None
+    ) -> None:
         super().__init__(world)
         self.params = params or BeamModelParams()
 
@@ -73,13 +77,24 @@ class BeamModel(SensorModel):
         p = self.params
         z, z_e, z_max = scan.ranges, self.expected_ranges(scan, pose), scan.max_range
 
-        hit = np.exp(-0.5 * ((z - z_e) / p.sigma_hit) ** 2) / (p.sigma_hit * math.sqrt(2 * math.pi))
-        eta = 1.0 / (1.0 - np.exp(-p.lambda_short * z_e) + 1e-12)  # normalises the exponential over [0, z_e]
-        short = np.where(z < z_e, eta * p.lambda_short * np.exp(-p.lambda_short * z), 0.0)
+        hit = np.exp(-0.5 * ((z - z_e) / p.sigma_hit) ** 2) / (
+            p.sigma_hit * math.sqrt(2 * math.pi)
+        )
+        eta = 1.0 / (
+            1.0 - np.exp(-p.lambda_short * z_e) + 1e-12
+        )  # normalises the exponential over [0, z_e]
+        short = np.where(
+            z < z_e, eta * p.lambda_short * np.exp(-p.lambda_short * z), 0.0
+        )
         at_max = (z >= z_max - 1e-6).astype(float)
         rand = np.full_like(z, 1.0 / z_max)
 
-        return {"hit": p.z_hit * hit, "short": p.z_short * short, "max": p.z_max * at_max, "rand": p.z_rand * rand}
+        return {
+            "hit": p.z_hit * hit,
+            "short": p.z_short * short,
+            "max": p.z_max * at_max,
+            "rand": p.z_rand * rand,
+        }
 
     def beam_probabilities(self, scan: Scan, pose: Pose2D) -> FloatArray:
         return sum(self.components(scan, pose).values())

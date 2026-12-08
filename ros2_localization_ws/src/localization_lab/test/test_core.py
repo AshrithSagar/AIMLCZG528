@@ -23,7 +23,9 @@ def world() -> LabWorld:
 
 @pytest.fixture(scope="module")
 def recording(world: LabWorld):  # noqa: ANN201
-    return ScenarioRecorder(world, ScenarioConfig(duration_s=30.0, kidnap_at_s=15.0, seed=3)).record()
+    return ScenarioRecorder(
+        world, ScenarioConfig(duration_s=30.0, kidnap_at_s=15.0, seed=3)
+    ).record()
 
 
 def _run(loc, rec):  # noqa: ANN001, ANN202
@@ -67,7 +69,9 @@ def test_mlp_learns_a_simple_function() -> None:
 
 
 def test_regressor_save_load_roundtrip(tmp_path, world: LabWorld) -> None:  # noqa: ANN001
-    reg = ScanPoseRegressor(ScanFeaturizer(36, world.robot.lidar.range_max), Mlp((36, 16, 4)))
+    reg = ScanPoseRegressor(
+        ScanFeaturizer(36, world.robot.lidar.range_max), Mlp((36, 16, 4))
+    )
     path = reg.save(tmp_path / "m.npz")
     again = ScanPoseRegressor.load(path)
     f = np.random.default_rng(0).random((3, 36))
@@ -76,28 +80,41 @@ def test_regressor_save_load_roundtrip(tmp_path, world: LabWorld) -> None:  # no
 
 def test_grid_localizer_global_then_tracks(world: LabWorld, recording) -> None:  # noqa: ANN001
     log = _run(GridLocalizer(world.grid, world.robot.lidar.range_max), recording)
-    rep = LocalizationEvaluator().report(log, recording.samples[0].t, recording.kidnap_t)
+    rep = LocalizationEvaluator().report(
+        log, recording.samples[0].t, recording.kidnap_t
+    )
     assert rep.converged and rep.tracking_rmse_m < 0.15
 
 
-def test_mcl_global_localization_and_kidnap_recovery(world: LabWorld, recording) -> None:  # noqa: ANN001
+def test_mcl_global_localization_and_kidnap_recovery(
+    world: LabWorld, recording
+) -> None:  # noqa: ANN001
     # with too few particles (e.g. 1500) recovery is seed-dependent: global localization needs coverage
-    mcl = MonteCarloLocalizer(world.grid, world.robot.lidar.range_max, MclConfig(num_particles=2000), seed=0)
+    mcl = MonteCarloLocalizer(
+        world.grid, world.robot.lidar.range_max, MclConfig(num_particles=2000), seed=0
+    )
     log = _run(mcl, recording)
-    rep = LocalizationEvaluator().report(log, recording.samples[0].t, recording.kidnap_t)
+    rep = LocalizationEvaluator().report(
+        log, recording.samples[0].t, recording.kidnap_t
+    )
     assert rep.converged and rep.tracking_rmse_m < 0.1
     assert rep.recovered, "augmented MCL should re-localize after the kidnapping"
 
 
 def test_mcl_without_recovery_stays_lost(world: LabWorld, recording) -> None:  # noqa: ANN001
     cfg = MclConfig(num_particles=1500, alpha_slow=0.0, alpha_fast=0.0)
-    log = _run(MonteCarloLocalizer(world.grid, world.robot.lidar.range_max, cfg, seed=0), recording)
+    log = _run(
+        MonteCarloLocalizer(world.grid, world.robot.lidar.range_max, cfg, seed=0),
+        recording,
+    )
     after = np.asarray(log.stamps) > recording.kidnap_t + 5
     assert np.median(np.asarray(log.pos_err)[after]) > 0.5
 
 
 def test_tracking_from_known_pose(world: LabWorld, recording) -> None:  # noqa: ANN001
-    mcl = MonteCarloLocalizer(world.grid, world.robot.lidar.range_max, MclConfig(num_particles=500), seed=1)
+    mcl = MonteCarloLocalizer(
+        world.grid, world.robot.lidar.range_max, MclConfig(num_particles=500), seed=1
+    )
     first = recording.samples[0]
     mcl.reset_at(first.truth, 0.1, 0.05)
     est = mcl.update(first.odom, first.odom, first.scan)
@@ -118,5 +135,9 @@ def test_free_space_excludes_outside_the_walls(world: LabWorld) -> None:
     fs = FreeSpace(world.grid, clearance=0.2)
     p = fs.sample(2000, np.random.default_rng(1))
     half = world.spec.size_x / 2
-    assert (np.abs(p[:, 0]) < half).all() and (np.abs(p[:, 1]) < world.spec.size_y / 2).all()
-    assert not fs.contains(np.array([[half + 0.25, 0.0]]))[0]  # in the margin outside the east wall
+    assert (np.abs(p[:, 0]) < half).all() and (
+        np.abs(p[:, 1]) < world.spec.size_y / 2
+    ).all()
+    assert not fs.contains(np.array([[half + 0.25, 0.0]]))[
+        0
+    ]  # in the margin outside the east wall

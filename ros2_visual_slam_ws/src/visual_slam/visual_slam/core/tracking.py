@@ -41,39 +41,66 @@ class PnpSolver:
     the same frames). The prior is only scored as one extra hypothesis, which is version-independent.
     """
 
-    def __init__(self, camera: PinholeCamera, reproj_error_px: float = 3.0, iterations: int = 200,
-                 min_inliers: int = 20) -> None:
+    def __init__(
+        self,
+        camera: PinholeCamera,
+        reproj_error_px: float = 3.0,
+        iterations: int = 200,
+        min_inliers: int = 20,
+    ) -> None:
         self.camera = camera
         self.reproj_error_px = reproj_error_px
         self.iterations = iterations
         self.min_inliers = min_inliers
 
-    def solve(self, pts3d: FloatArray, pts2d: FloatArray, guess: SE3 | None = None) -> PnpResult:
+    def solve(
+        self, pts3d: FloatArray, pts2d: FloatArray, guess: SE3 | None = None
+    ) -> PnpResult:
         fail = PnpResult(SE3.identity(), np.zeros(0, dtype=np.intp), False)
         if pts3d.shape[0] < max(self.min_inliers, 6):
             return fail
-        p3, p2 = np.ascontiguousarray(pts3d, np.float64), np.ascontiguousarray(pts2d, np.float64)
+        p3, p2 = (
+            np.ascontiguousarray(pts3d, np.float64),
+            np.ascontiguousarray(pts2d, np.float64),
+        )
         ok, rvec, tvec, inl = cv2.solvePnPRansac(
-            p3, p2, self.camera.k, None, iterationsCount=self.iterations,
-            reprojectionError=self.reproj_error_px, confidence=0.999, flags=cv2.SOLVEPNP_EPNP)
+            p3,
+            p2,
+            self.camera.k,
+            None,
+            iterationsCount=self.iterations,
+            reprojectionError=self.reproj_error_px,
+            confidence=0.999,
+            flags=cv2.SOLVEPNP_EPNP,
+        )
         candidates = [(rvec, tvec)] if ok and inl is not None and len(inl) >= 6 else []
         if guess is not None:
-            candidates.append((guess.rvec().reshape(3, 1).astype(np.float64),
-                               guess.translation.reshape(3, 1).astype(np.float64)))
+            candidates.append(
+                (
+                    guess.rvec().reshape(3, 1).astype(np.float64),
+                    guess.translation.reshape(3, 1).astype(np.float64),
+                )
+            )
         best: tuple[int, np.ndarray, np.ndarray, np.ndarray] | None = None
         for rv, tv in candidates:
             inliers = self._inliers(p3, p2, rv, tv)
             if len(inliers) < 6:
                 continue
-            rv, tv = cv2.solvePnPRefineLM(p3[inliers], p2[inliers], self.camera.k, None, rv.copy(), tv.copy())
+            rv, tv = cv2.solvePnPRefineLM(
+                p3[inliers], p2[inliers], self.camera.k, None, rv.copy(), tv.copy()
+            )
             inliers = self._inliers(p3, p2, rv, tv)  # re-count under the refined pose
             if best is None or len(inliers) > best[0]:
                 best = (len(inliers), rv, tv, inliers)
         if best is None or best[0] < self.min_inliers:
             return fail
-        return PnpResult(SE3.from_rvec_tvec(best[1], best[2]), best[3].astype(np.intp), True)
+        return PnpResult(
+            SE3.from_rvec_tvec(best[1], best[2]), best[3].astype(np.intp), True
+        )
 
-    def _inliers(self, p3: FloatArray, p2: FloatArray, rvec: np.ndarray, tvec: np.ndarray) -> NDArray[np.intp]:
+    def _inliers(
+        self, p3: FloatArray, p2: FloatArray, rvec: np.ndarray, tvec: np.ndarray
+    ) -> NDArray[np.intp]:
         proj, _ = cv2.projectPoints(p3, rvec, tvec, self.camera.k, None)
         in_front = (p3 @ cv2.Rodrigues(rvec)[0].T + tvec.ravel())[:, 2] > 0
         err = np.linalg.norm(proj.reshape(-1, 2) - p2, axis=1)
@@ -124,11 +151,15 @@ class TrackResult:
 class RgbdOdometry:
     """Frame-to-keyframe RGB-D visual odometry."""
 
-    def __init__(self, camera: PinholeCamera, matcher: FeatureMatcher, config: OdometryConfig) -> None:
+    def __init__(
+        self, camera: PinholeCamera, matcher: FeatureMatcher, config: OdometryConfig
+    ) -> None:
         self.camera = camera
         self.matcher = matcher
         self.config = config
-        self.pnp = PnpSolver(camera, config.reproj_error_px, min_inliers=config.min_inliers)
+        self.pnp = PnpSolver(
+            camera, config.reproj_error_px, min_inliers=config.min_inliers
+        )
         self.keyframe: Keyframe | None = None
         self.T_cur_kf = SE3.identity()  # last relative pose (motion prior)
         self._next_id = 0
@@ -153,8 +184,15 @@ class RgbdOdometry:
         pairs = self.matcher.match(feats, kf.features)
         pairs = pairs[kf.valid[pairs[:, 1]]] if len(pairs) else pairs
         t1 = time.perf_counter()
-        res = self.pnp.solve(kf.points[pairs[:, 1]], feats.keypoints[pairs[:, 0]], guess=self.T_cur_kf) \
-            if len(pairs) else PnpResult(SE3.identity(), np.zeros(0, dtype=np.intp), False)
+        res = (
+            self.pnp.solve(
+                kf.points[pairs[:, 1]],
+                feats.keypoints[pairs[:, 0]],
+                guess=self.T_cur_kf,
+            )
+            if len(pairs)
+            else PnpResult(SE3.identity(), np.zeros(0, dtype=np.intp), False)
+        )
         t2 = time.perf_counter()
         timings = {"match_ms": 1000 * (t1 - t0), "pnp_ms": 1000 * (t2 - t1)}
 
@@ -168,12 +206,16 @@ class RgbdOdometry:
         new_kf = None
         if self._needs_keyframe(res, kf):
             new_kf = self.make_keyframe(frame, feats, pose)
-        return TrackResult(pose, TrackingState.OK, len(pairs), len(res.inliers), new_kf, timings)
+        return TrackResult(
+            pose, TrackingState.OK, len(pairs), len(res.inliers), new_kf, timings
+        )
 
     def _needs_keyframe(self, res: PnpResult, kf: Keyframe) -> bool:
         c = self.config
         rel = res.T_cur_ref
         ratio = len(res.inliers) / max(int(kf.valid.sum()), 1)
-        return (rel.translation_norm > c.kf_translation
-                or np.degrees(rel.rotation_angle) > c.kf_rotation_deg
-                or ratio < c.kf_min_inlier_ratio)
+        return (
+            rel.translation_norm > c.kf_translation
+            or np.degrees(rel.rotation_angle) > c.kf_rotation_deg
+            or ratio < c.kf_min_inlier_ratio
+        )

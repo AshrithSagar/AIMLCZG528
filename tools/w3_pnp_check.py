@@ -33,24 +33,39 @@ class PreviousPnpSolver(PnpSolver):
         rvec0 = guess.rvec().reshape(3, 1).copy() if guess else np.zeros((3, 1))
         tvec0 = guess.translation.reshape(3, 1).copy() if guess else np.zeros((3, 1))
         ok, rvec, tvec, inl = cv2.solvePnPRansac(
-            pts3d.astype(np.float64), pts2d.astype(np.float64), self.camera.k, None, rvec=rvec0, tvec=tvec0,
-            useExtrinsicGuess=guess is not None, iterationsCount=self.iterations,
-            reprojectionError=self.reproj_error_px, confidence=0.999, flags=cv2.SOLVEPNP_ITERATIVE)
+            pts3d.astype(np.float64),
+            pts2d.astype(np.float64),
+            self.camera.k,
+            None,
+            rvec=rvec0,
+            tvec=tvec0,
+            useExtrinsicGuess=guess is not None,
+            iterationsCount=self.iterations,
+            reprojectionError=self.reproj_error_px,
+            confidence=0.999,
+            flags=cv2.SOLVEPNP_ITERATIVE,
+        )
         if not ok or inl is None or len(inl) < self.min_inliers:
             return PnpResult(SE3.identity(), np.zeros(0, dtype=np.intp), False)
         inl = inl.ravel()
-        rvec, tvec = cv2.solvePnPRefineLM(pts3d[inl], pts2d[inl], self.camera.k, None, rvec, tvec)
+        rvec, tvec = cv2.solvePnPRefineLM(
+            pts3d[inl], pts2d[inl], self.camera.k, None, rvec, tvec
+        )
         return PnpResult(SE3.from_rvec_tvec(rvec, tvec), inl.astype(np.intp), True)
 
 
 class TrackingRun:
-    def __init__(self, seq: RgbdSequence, frames: int, solver_cls: type[PnpSolver]) -> None:
+    def __init__(
+        self, seq: RgbdSequence, frames: int, solver_cls: type[PnpSolver]
+    ) -> None:
         self.seq, self.n, self.solver_cls = seq, min(frames, len(seq)), solver_cls
 
     def run(self, label: str) -> None:
         pipe = VisualSlamPipeline(self.seq.camera, SlamConfig(loop_closure=False))
         old = pipe.odometry.pnp
-        pipe.odometry.pnp = self.solver_cls(old.camera, old.reproj_error_px, old.iterations, old.min_inliers)
+        pipe.odometry.pnp = self.solver_cls(
+            old.camera, old.reproj_error_px, old.iterations, old.min_inliers
+        )
         ev, gt, est = TrajectoryEvaluator(), Trajectory.empty(), Trajectory.empty()
         jumps: list[str] = []
         prev: tuple[SE3, SE3] | None = None
@@ -63,15 +78,22 @@ class TrackingRun:
             gt.add(f.stamp, g)
             est.add(f.stamp, r.pose)
             if prev is not None:
-                step_err = np.linalg.norm((prev[0].inverse() @ g).translation - (prev[1].inverse() @ r.pose).translation)
+                step_err = np.linalg.norm(
+                    (prev[0].inverse() @ g).translation
+                    - (prev[1].inverse() @ r.pose).translation
+                )
                 if step_err > 0.05 and len(jumps) < 5:
-                    jumps.append(f"frame {i}: step error {100 * step_err:.0f} cm, matches {r.matches}, "
-                                 f"inliers {r.inliers}, new keyframe {r.new_keyframe}")
+                    jumps.append(
+                        f"frame {i}: step error {100 * step_err:.0f} cm, matches {r.matches}, "
+                        f"inliers {r.inliers}, new keyframe {r.new_keyframe}"
+                    )
             prev = (g, r.pose)
             if (i + 1) % 100 == 0 or i == self.n - 1:
                 rep = ev.evaluate(gt, est)
                 ate = f"{100 * rep.ate_rmse_m:.1f} cm" if rep else "n/a"
-                print(f"  [{label}] frame {i + 1}: ATE {ate}, keyframes {len(pipe.map.keyframes)}, state {r.state.value}")
+                print(
+                    f"  [{label}] frame {i + 1}: ATE {ate}, keyframes {len(pipe.map.keyframes)}, state {r.state.value}"
+                )
         for j in jumps:
             print(f"  [{label}] {j}")
 
@@ -79,17 +101,27 @@ class TrackingRun:
 class CheckApp:
     @staticmethod
     def main() -> None:
-        ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-        ap.add_argument("--tum", default=str(Path.home() / "datasets" / "rgbd_dataset_freiburg1_xyz"))
+        ap = argparse.ArgumentParser(
+            description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+        )
+        ap.add_argument(
+            "--tum",
+            default=str(Path.home() / "datasets" / "rgbd_dataset_freiburg1_xyz"),
+        )
         ap.add_argument("--tum-frames", type=int, default=400)
         a = ap.parse_args()
         print(f"numpy {np.__version__}, opencv {cv2.__version__}")
-        sources: list[tuple[str, RgbdSequence, int]] = [("synthetic", SyntheticSource(), 10_000)]
+        sources: list[tuple[str, RgbdSequence, int]] = [
+            ("synthetic", SyntheticSource(), 10_000)
+        ]
         if Path(a.tum).expanduser().is_dir():
             sources.append(("tum", TumSequence(a.tum), a.tum_frames))
         for name, seq, n in sources:
             print(f"\n== {name}: {seq.name}")
-            for label, cls in (("repo solver", PnpSolver), ("previous solver", PreviousPnpSolver)):
+            for label, cls in (
+                ("repo solver", PnpSolver),
+                ("previous solver", PreviousPnpSolver),
+            ):
                 TrackingRun(seq, n, cls).run(label)
 
 

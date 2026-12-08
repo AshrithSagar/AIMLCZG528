@@ -35,9 +35,13 @@ class MotionModelNode(WarehouseNode):
         self._reset_to(self.start_pose)
 
         kind = self.param("motion_model", "velocity")
-        self.input = MotionInput.create(self, kind, self._on_control, self.param("noise_scale", 1.0))
+        self.input = MotionInput.create(
+            self, kind, self._on_control, self.param("noise_scale", 1.0)
+        )
         self.create_subscription(Odometry, "/ground_truth/odom", self._on_truth, 10)
-        self.particles_pub = self.create_publisher(PoseArray, "/motion_model/particles", 10)
+        self.particles_pub = self.create_publisher(
+            PoseArray, "/motion_model/particles", 10
+        )
         self.path_pub = self.create_publisher(PathMsg, "/motion_model/path", 10)
         self.create_service(Trigger, "/motion_model/reset", self._on_reset)
         self.get_logger().info(
@@ -52,12 +56,16 @@ class MotionModelNode(WarehouseNode):
     def _on_truth(self, msg: Odometry) -> None:
         self.truth = Convert.pose2d(msg)
 
-    def _on_reset(self, _request: Trigger.Request, response: Trigger.Response) -> Trigger.Response:
+    def _on_reset(
+        self, _request: Trigger.Request, response: Trigger.Response
+    ) -> Trigger.Response:
         self._reset_to(self.truth)
         response.success, response.message = True, f"particles reset to {self.truth}"
         return response
 
-    def _on_control(self, model: MotionModel, u: VelocityCommand | OdometryReading) -> None:
+    def _on_control(
+        self, model: MotionModel, u: VelocityCommand | OdometryReading
+    ) -> None:
         self.particles = [model.sample(p, u, self.rng) for p in self.particles]
         self.prediction = model.predict(self.prediction, u)
 

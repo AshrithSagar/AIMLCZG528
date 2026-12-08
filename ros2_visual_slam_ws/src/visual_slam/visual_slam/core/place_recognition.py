@@ -32,7 +32,9 @@ from .tracking import Keyframe
 class PlaceCandidate:
     keyframe: Keyframe
     score: float
-    pairs: NDArray[np.intp] | None = None  # local matches already computed while scoring (reused by verification)
+    pairs: NDArray[np.intp] | None = (
+        None  # local matches already computed while scoring (reused by verification)
+    )
 
 
 # --------------------------------------------------------------------------- #
@@ -73,10 +75,14 @@ class ThumbnailDescriptor(GlobalDescriptor):
 
     def _describe(self, rgb: NDArray[np.uint8]) -> FloatArray:
         gray = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)
-        small = cv2.resize(gray, self.size, interpolation=cv2.INTER_AREA).astype(np.float32)
+        small = cv2.resize(gray, self.size, interpolation=cv2.INTER_AREA).astype(
+            np.float32
+        )
         p = self.patch
         h, w = small.shape
-        blocks = small[: h - h % p, : w - w % p].reshape(h // p, p, w // p, p).swapaxes(1, 2)
+        blocks = (
+            small[: h - h % p, : w - w % p].reshape(h // p, p, w // p, p).swapaxes(1, 2)
+        )
         mean = blocks.mean(axis=(2, 3), keepdims=True)
         std = blocks.std(axis=(2, 3), keepdims=True) + 1e-3
         return ((blocks - mean) / std).ravel()
@@ -92,12 +98,16 @@ class Dinov2Descriptor(GlobalDescriptor):
     name = "dinov2"
     min_similarity = 0.5
 
-    def __init__(self, model_id: str = "facebook/dinov2-small", device: str = "cpu") -> None:
+    def __init__(
+        self, model_id: str = "facebook/dinov2-small", device: str = "cpu"
+    ) -> None:
         super().__init__()
         self.rt = TorchRuntime(device)
         transformers = TorchRuntime.require("transformers")
         self.processor = transformers.AutoImageProcessor.from_pretrained(model_id)
-        self.net = transformers.AutoModel.from_pretrained(model_id).eval().to(self.rt.device)
+        self.net = (
+            transformers.AutoModel.from_pretrained(model_id).eval().to(self.rt.device)
+        )
 
     @property
     def device(self) -> str:
@@ -129,9 +139,13 @@ class GlobalDescriptorFactory:
 @dataclass(frozen=True, slots=True)
 class RecognitionConfig:
     min_separation: int = 30  # only consider keyframes at least this many keyframes old
-    search_radius: float = 2.0  # m (proximity only), around the drifting odometry estimate
+    search_radius: float = (
+        2.0  # m (proximity only), around the drifting odometry estimate
+    )
     max_checked: int = 15  # proximity only: nearest old keyframes scored by voting
-    min_vote_score: float = 0.08  # proximity only: matched fraction of the query's features
+    min_vote_score: float = (
+        0.08  # proximity only: matched fraction of the query's features
+    )
 
 
 class PlaceRecognizer(ABC):
@@ -171,8 +185,14 @@ class ProximityVoting(PlaceRecognizer):
 
     def _query(self, kf: Keyframe, old: list[Keyframe]) -> list[PlaceCandidate]:
         c = self.config
-        dist = np.array([np.linalg.norm(k.pose.translation - kf.pose.translation) for k in old])
-        near = [old[i] for i in np.argsort(dist)[: c.max_checked] if dist[i] < c.search_radius]
+        dist = np.array(
+            [np.linalg.norm(k.pose.translation - kf.pose.translation) for k in old]
+        )
+        near = [
+            old[i]
+            for i in np.argsort(dist)[: c.max_checked]
+            if dist[i] < c.search_radius
+        ]
         out = []
         for cand in near:
             pairs = self.matcher.match(kf.features, cand.features)
@@ -205,18 +225,28 @@ class GlobalRetrieval(PlaceRecognizer):
         if q is None:
             return []
         sims = np.array([float(self.db[k.id] @ q) for k in old])
-        return [PlaceCandidate(old[i], float(sims[i])) for i in np.argsort(-sims)
-                if sims[i] >= self.descriptor.min_similarity]
+        return [
+            PlaceCandidate(old[i], float(sims[i]))
+            for i in np.argsort(-sims)
+            if sims[i] >= self.descriptor.min_similarity
+        ]
 
 
 class PlaceRecognizerFactory:
     NAMES: ClassVar[tuple[str, ...]] = ("proximity", "thumbnail", "dinov2")
 
     @classmethod
-    def create(cls, kind: str, config: RecognitionConfig, matcher: FeatureMatcher, device: str = "cpu"
-               ) -> PlaceRecognizer:
+    def create(
+        cls,
+        kind: str,
+        config: RecognitionConfig,
+        matcher: FeatureMatcher,
+        device: str = "cpu",
+    ) -> PlaceRecognizer:
         if kind == "proximity":
             return ProximityVoting(config, matcher)
         if kind in ("thumbnail", "dinov2"):
             return GlobalRetrieval(config, GlobalDescriptorFactory.create(kind, device))
-        raise ValueError(f"unknown place_recognition '{kind}', expected one of {cls.NAMES}")
+        raise ValueError(
+            f"unknown place_recognition '{kind}', expected one of {cls.NAMES}"
+        )

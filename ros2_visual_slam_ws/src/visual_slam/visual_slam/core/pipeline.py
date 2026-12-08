@@ -32,20 +32,30 @@ class SlamConfig:
     loop: LoopConfig = field(default_factory=LoopConfig)
     loop_closure: bool = True
 
-
     @property
     def label(self) -> str:
         """Short name of this combination, e.g. `superpoint+lightglue@dinov2`."""
-        return self.feature_type + ("" if self.matcher == "bruteforce" else f"+{self.matcher}") + \
-            ("" if self.place_recognition == "proximity" else f"@{self.place_recognition}")
+        return (
+            self.feature_type
+            + ("" if self.matcher == "bruteforce" else f"+{self.matcher}")
+            + (
+                ""
+                if self.place_recognition == "proximity"
+                else f"@{self.place_recognition}"
+            )
+        )
 
     @classmethod
     def from_label(cls, label: str, **kwargs: object) -> SlamConfig:
         """Inverse of `label`: `feature[+matcher][@place_recognition]`."""
         rest, _, place = label.partition("@")
         feature, _, matcher = rest.partition("+")
-        return cls(feature_type=feature, matcher=matcher or "bruteforce", place_recognition=place or "proximity",
-                   **kwargs)  # type: ignore[arg-type]
+        return cls(
+            feature_type=feature,
+            matcher=matcher or "bruteforce",
+            place_recognition=place or "proximity",
+            **kwargs,
+        )  # type: ignore[arg-type]
 
 
 @dataclass(slots=True)
@@ -62,23 +72,39 @@ class FrameResult:
 
 
 class VisualSlamPipeline:
-    def __init__(self, camera: PinholeCamera, config: SlamConfig, extractor: FeatureExtractor | None = None) -> None:
+    def __init__(
+        self,
+        camera: PinholeCamera,
+        config: SlamConfig,
+        extractor: FeatureExtractor | None = None,
+    ) -> None:
         self.camera = camera
         self.config = config
         self.extractor = extractor or FeatureExtractorFactory.create(
-            config.feature_type, config.max_features, config.device)
-        self.matcher = MatcherFactory.create(config.matcher, config.feature_type, config.match_ratio, config.device)
+            config.feature_type, config.max_features, config.device
+        )
+        self.matcher = MatcherFactory.create(
+            config.matcher, config.feature_type, config.match_ratio, config.device
+        )
         self.odometry = RgbdOdometry(camera, self.matcher, config.odometry)
         self.map = KeyframeMap()
-        recognizer = PlaceRecognizerFactory.create(config.place_recognition, config.loop.recognition,
-                                                   self.matcher, config.device)
+        recognizer = PlaceRecognizerFactory.create(
+            config.place_recognition,
+            config.loop.recognition,
+            self.matcher,
+            config.device,
+        )
         self.loops = LoopDetector(camera, self.matcher, config.loop, recognizer)
         self.optimizer = PoseGraphOptimizer()
         # every frame is stored relative to its reference keyframe, so pose-graph
         # corrections propagate to the whole trajectory (as in ORB-SLAM)
         self._frames: list[tuple[float, int, SE3]] = []
-        self._loop_cooldown = 0  # skip detection right after a closure (same place, same loop)
-        self.last_features = None  # most recent frame's features (for debug visualisation)
+        self._loop_cooldown = (
+            0  # skip detection right after a closure (same place, same loop)
+        )
+        self.last_features = (
+            None  # most recent frame's features (for debug visualisation)
+        )
 
     def process(self, frame: RgbdFrame) -> FrameResult:
         t0 = time.perf_counter()
@@ -92,7 +118,9 @@ class VisualSlamPipeline:
             self.map.add(res.new_keyframe)
             if self.config.loop_closure:
                 t_db = time.perf_counter()
-                self.loops.observe(res.new_keyframe)  # every keyframe enters the place database
+                self.loops.observe(
+                    res.new_keyframe
+                )  # every keyframe enters the place database
                 timings["place_db_ms"] = 1000 * (time.perf_counter() - t_db)
                 loop_closed = self._close_loops(res.new_keyframe, timings)
         kf = self.odometry.keyframe
@@ -100,8 +128,17 @@ class VisualSlamPipeline:
         pose = kf.pose @ self.odometry.T_cur_kf.inverse()
         self._frames.append((frame.stamp, kf.id, self.odometry.T_cur_kf.inverse()))
         timings["total_ms"] = 1000 * (time.perf_counter() - t0)
-        return FrameResult(frame.stamp, pose, res.state, len(feats), res.matches, res.inliers,
-                           res.new_keyframe is not None, loop_closed, timings)
+        return FrameResult(
+            frame.stamp,
+            pose,
+            res.state,
+            len(feats),
+            res.matches,
+            res.inliers,
+            res.new_keyframe is not None,
+            loop_closed,
+            timings,
+        )
 
     def _close_loops(self, kf, timings: dict[str, float]) -> bool:  # noqa: ANN001 - Keyframe
         if self._loop_cooldown > 0:

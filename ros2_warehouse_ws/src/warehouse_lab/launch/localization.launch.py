@@ -23,7 +23,9 @@ def generate_launch_description() -> LaunchDescription:
         DeclareLaunchArgument("odom_noise", default_value="0.0"),
         DeclareLaunchArgument("odom_turn_bias", default_value="0.0"),
         DeclareLaunchArgument("num_beams", default_value="9"),
-        DeclareLaunchArgument("motion_model", default_value="odometry", choices=["velocity", "odometry"]),
+        DeclareLaunchArgument(
+            "motion_model", default_value="odometry", choices=["velocity", "odometry"]
+        ),
         DeclareLaunchArgument("num_candidates", default_value="3"),
         DeclareLaunchArgument("patrol", default_value="true"),
     ]

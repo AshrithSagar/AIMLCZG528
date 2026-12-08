@@ -44,31 +44,48 @@ class DepthEstimatorNode(VslamNodeBase):
     def __init__(self) -> None:
         super().__init__("depth_estimator_node")
         self.estimator = DepthEstimatorFactory.create(
-            self.param("model", "depth_anything"), self.param("model_id", ""), self.param("device", "cpu"))
+            self.param("model", "depth_anything"),
+            self.param("model_id", ""),
+            self.param("device", "cpu"),
+        )
         self.evaluator = DepthEvaluator(max_depth=self.param("max_depth", 10.0))
         self.colorize = DepthColorizer(self.param("debug_max_depth", 5.0))
         self.eval_every = self.param("eval_every", 5)
         self.bridge = CvBridge()
         # colour and sensor depth arrive on separate topics, in either order: keep a few of each, keyed by stamp
         self.sensor: dict[float, np.ndarray] = {}
-        self.predicted: dict[float, tuple[np.ndarray, np.ndarray]] = {}  # stamp -> (rgb, predicted depth)
+        self.predicted: dict[
+            float, tuple[np.ndarray, np.ndarray]
+        ] = {}  # stamp -> (rgb, predicted depth)
         self.seen_sensor = False
         self.ms: list[float] = []
         self.scores: list[dict[str, float]] = []
         self.processed = 0
         self.t0 = time.monotonic()
 
-        self.create_subscription(Image, "/camera/color/image_raw", self._on_color, QoS.images())
-        self.create_subscription(Image, "/camera/depth_sensor/image_rect_raw", self._on_sensor, QoS.images())
-        self.depth_pub = self.create_publisher(Image, "/camera/depth/image_rect_raw", QoS.images())
-        self.debug_pub = self.create_publisher(Image, "/depth_estimator/debug", QoS.images())
+        self.create_subscription(
+            Image, "/camera/color/image_raw", self._on_color, QoS.images()
+        )
+        self.create_subscription(
+            Image, "/camera/depth_sensor/image_rect_raw", self._on_sensor, QoS.images()
+        )
+        self.depth_pub = self.create_publisher(
+            Image, "/camera/depth/image_rect_raw", QoS.images()
+        )
+        self.debug_pub = self.create_publisher(
+            Image, "/depth_estimator/debug", QoS.images()
+        )
         self.create_timer(self.param("report_period", 5.0), self._report)
-        self.get_logger().info(f"Learned depth: {self.estimator.name} on {self.estimator.device}")
+        self.get_logger().info(
+            f"Learned depth: {self.estimator.name} on {self.estimator.device}"
+        )
 
     def _on_sensor(self, msg: Image) -> None:
         stamp = RosConv.stamp_to_sec(msg.header.stamp)
         self.seen_sensor = True
-        self._remember(self.sensor, stamp, self.bridge.imgmsg_to_cv2(msg, "passthrough"))
+        self._remember(
+            self.sensor, stamp, self.bridge.imgmsg_to_cv2(msg, "passthrough")
+        )
         if stamp in self.predicted:
             self._compare(msg, stamp)
 
@@ -103,7 +120,14 @@ class DepthEstimatorNode(VslamNodeBase):
     def _publish_debug(self, msg: Image, panels: list[np.ndarray]) -> None:
         rgb, *depths = panels
         img = self.bridge.cv2_to_imgmsg(
-            np.hstack([cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR), *(self.colorize(d) for d in depths)]), encoding="bgr8")
+            np.hstack(
+                [
+                    cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR),
+                    *(self.colorize(d) for d in depths),
+                ]
+            ),
+            encoding="bgr8",
+        )
         img.header = msg.header
         self.debug_pub.publish(img)
 
@@ -112,10 +136,17 @@ class DepthEstimatorNode(VslamNodeBase):
             return
         elapsed = max(time.monotonic() - self.t0, 1e-6)
         metrics: dict[str, float | str] = {
-            "model": self.estimator.name, "device": self.estimator.device,
-            "ms_per_frame": float(np.mean(self.ms[-50:])), "processed_fps": self.processed / elapsed}
+            "model": self.estimator.name,
+            "device": self.estimator.device,
+            "ms_per_frame": float(np.mean(self.ms[-50:])),
+            "processed_fps": self.processed / elapsed,
+        }
         if self.scores:
             recent = self.scores[-20:]
-            metrics |= {k: float(np.nanmean([s[k] for s in recent])) for k in ("abs_rel", "rmse_m", "delta_1",
-                                                                                 "median_scale")}
-        self.diagnostics.publish(metrics, message="depth metrics vs the sensor depth (NYU/KITTI protocol)")
+            metrics |= {
+                k: float(np.nanmean([s[k] for s in recent]))
+                for k in ("abs_rel", "rmse_m", "delta_1", "median_scale")
+            }
+        self.diagnostics.publish(
+            metrics, message="depth metrics vs the sensor depth (NYU/KITTI protocol)"
+        )

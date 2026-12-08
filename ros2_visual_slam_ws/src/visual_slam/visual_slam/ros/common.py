@@ -51,7 +51,11 @@ class MapConvention:
 
     @classmethod
     def points(cls, points_world0_optical: np.ndarray) -> np.ndarray:
-        return cls.T_BO.apply(points_world0_optical) if len(points_world0_optical) else points_world0_optical
+        return (
+            cls.T_BO.apply(points_world0_optical)
+            if len(points_world0_optical)
+            else points_world0_optical
+        )
 
     @classmethod
     def ground_truth(cls, first: SE3, gt: SE3) -> SE3:
@@ -83,23 +87,32 @@ class RosConv:
     @staticmethod
     def pose(p: SE3) -> Pose:
         msg = Pose()
-        msg.position.x, msg.position.y, msg.position.z = (float(v) for v in p.translation)
+        msg.position.x, msg.position.y, msg.position.z = (
+            float(v) for v in p.translation
+        )
         q = p.quaternion()
-        msg.orientation.x, msg.orientation.y, msg.orientation.z, msg.orientation.w = (float(v) for v in q)
+        msg.orientation.x, msg.orientation.y, msg.orientation.z, msg.orientation.w = (
+            float(v) for v in q
+        )
         return msg
 
     @staticmethod
     def se3(msg: Pose) -> SE3:
         q = msg.orientation
-        return SE3.from_quaternion(np.array([q.x, q.y, q.z, q.w]),
-                                   np.array([msg.position.x, msg.position.y, msg.position.z]))
+        return SE3.from_quaternion(
+            np.array([q.x, q.y, q.z, q.w]),
+            np.array([msg.position.x, msg.position.y, msg.position.z]),
+        )
 
     @staticmethod
     def transform(p: SE3, parent: str, child: str, stamp: TimeMsg) -> TransformStamped:
         tf = TransformStamped()
         tf.header.stamp, tf.header.frame_id, tf.child_frame_id = stamp, parent, child
-        tf.transform.translation.x, tf.transform.translation.y, tf.transform.translation.z = \
-            (float(v) for v in p.translation)
+        (
+            tf.transform.translation.x,
+            tf.transform.translation.y,
+            tf.transform.translation.z,
+        ) = (float(v) for v in p.translation)
         q = p.quaternion()
         r = tf.transform.rotation
         r.x, r.y, r.z, r.w = (float(v) for v in q)
@@ -122,14 +135,21 @@ class RosConv:
         return msg
 
     @staticmethod
-    def point_cloud(points: np.ndarray, frame: str, stamp: TimeMsg, colors: np.ndarray | None = None) -> PointCloud2:
+    def point_cloud(
+        points: np.ndarray, frame: str, stamp: TimeMsg, colors: np.ndarray | None = None
+    ) -> PointCloud2:
         """(N, 3) float points (+ optional (N, 3) uint8 RGB) -> PointCloud2 (x, y, z[, rgb])."""
         n = int(points.shape[0])
-        fields = [PointField(name=c, offset=4 * i, datatype=PointField.FLOAT32, count=1) for i, c in enumerate("xyz")]
+        fields = [
+            PointField(name=c, offset=4 * i, datatype=PointField.FLOAT32, count=1)
+            for i, c in enumerate("xyz")
+        ]
         if colors is None:
             data = points.astype(np.float32)
         else:
-            fields.append(PointField(name="rgb", offset=12, datatype=PointField.FLOAT32, count=1))
+            fields.append(
+                PointField(name="rgb", offset=12, datatype=PointField.FLOAT32, count=1)
+            )
             c = colors.astype(np.uint32)
             packed = ((c[:, 0] << 16) | (c[:, 1] << 8) | c[:, 2]).view(np.float32)
             data = np.column_stack((points.astype(np.float32), packed))
@@ -152,16 +172,29 @@ class DiagnosticsReporter:
         self.node, self.name = node, name
         self.pub = node.create_publisher(DiagnosticArray, "/diagnostics", 10)
 
-    def publish(self, metrics: dict[str, Any], message: str = "ok", level: int = 0, log: bool = True) -> None:
-        st = DiagnosticStatus(level=bytes([level]) if isinstance(DiagnosticStatus.OK, bytes) else level,
-                              name=self.name, message=message, hardware_id=self.node.get_name())
+    def publish(
+        self,
+        metrics: dict[str, Any],
+        message: str = "ok",
+        level: int = 0,
+        log: bool = True,
+    ) -> None:
+        st = DiagnosticStatus(
+            level=bytes([level]) if isinstance(DiagnosticStatus.OK, bytes) else level,
+            name=self.name,
+            message=message,
+            hardware_id=self.node.get_name(),
+        )
         st.values = [KeyValue(key=k, value=self._fmt(v)) for k, v in metrics.items()]
         arr = DiagnosticArray()
         arr.header.stamp = self.node.get_clock().now().to_msg()
         arr.status = [st]
         self.pub.publish(arr)
         if log:
-            self.node.get_logger().info(f"[{self.name}] " + ", ".join(f"{k}={self._fmt(v)}" for k, v in metrics.items()))
+            self.node.get_logger().info(
+                f"[{self.name}] "
+                + ", ".join(f"{k}={self._fmt(v)}" for k, v in metrics.items())
+            )
 
     @staticmethod
     def _fmt(v: Any) -> str:

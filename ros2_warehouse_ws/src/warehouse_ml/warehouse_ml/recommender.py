@@ -14,7 +14,9 @@ class GridRecommender:
     def __init__(self, model_path: Path) -> None:
         saved = joblib.load(model_path)
         if saved["features"] != GridFeatures.names():
-            raise ValueError(f"{model_path} was trained on different features; retrain it")
+            raise ValueError(
+                f"{model_path} was trained on different features; retrain it"
+            )
         self.model, self.sizes = saved["model"], tuple(saved["sizes"])
 
     def recommend(self, features: np.ndarray) -> int:

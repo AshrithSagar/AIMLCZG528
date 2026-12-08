@@ -49,23 +49,44 @@ class RgbdPlayerNode(VslamNodeBase):
         self.index = 0
         self.t_start = time.monotonic()
 
-        self.color_pub = self.create_publisher(Image, "/camera/color/image_raw", QoS.images())
-        self.color_info_pub = self.create_publisher(CameraInfo, "/camera/color/camera_info", QoS.images())
-        self.depth_pub = self.create_publisher(Image, self.param("depth_topic", "/camera/depth/image_rect_raw"),
-                                               QoS.images())
-        self.depth_info_pub = self.create_publisher(CameraInfo, "/camera/depth/camera_info", QoS.images())
+        self.color_pub = self.create_publisher(
+            Image, "/camera/color/image_raw", QoS.images()
+        )
+        self.color_info_pub = self.create_publisher(
+            CameraInfo, "/camera/color/camera_info", QoS.images()
+        )
+        self.depth_pub = self.create_publisher(
+            Image,
+            self.param("depth_topic", "/camera/depth/image_rect_raw"),
+            QoS.images(),
+        )
+        self.depth_info_pub = self.create_publisher(
+            CameraInfo, "/camera/depth/camera_info", QoS.images()
+        )
         self.gt_pub = self.create_publisher(PoseStamped, "/ground_truth/pose", 10)
-        self.gt_path_pub = self.create_publisher(Path, "/ground_truth/path", QoS.latched())
-        self.first_gt: SE3 | None = None  # ground truth is re-based here, like the SLAM map (MapConvention)
+        self.gt_path_pub = self.create_publisher(
+            Path, "/ground_truth/path", QoS.latched()
+        )
+        self.first_gt: SE3 | None = (
+            None  # ground truth is re-based here, like the SLAM map (MapConvention)
+        )
         self.gt_path = Path()
         self.gt_path.header.frame_id = Frames.MAP
 
         StaticTransformBroadcaster(self).sendTransform(
-            RosConv.transform(Frames.T_BODY_OPTICAL, Frames.CAMERA, Frames.OPTICAL, self.get_clock().now().to_msg()))
+            RosConv.transform(
+                Frames.T_BODY_OPTICAL,
+                Frames.CAMERA,
+                Frames.OPTICAL,
+                self.get_clock().now().to_msg(),
+            )
+        )
         self.create_timer(1.0 / self.rate, self._tick)
         c = self.seq.camera
-        self.get_logger().info(f"Playing '{self.seq.name}': {len(self.seq)} frames, {c.width}x{c.height} "
-                               f"@ {self.rate:.1f} Hz (source={source})")
+        self.get_logger().info(
+            f"Playing '{self.seq.name}': {len(self.seq)} frames, {c.width}x{c.height} "
+            f"@ {self.rate:.1f} Hz (source={source})"
+        )
 
     def _native_rate(self) -> float:
         n = min(len(self.seq), 30)
@@ -80,7 +101,9 @@ class RgbdPlayerNode(VslamNodeBase):
                 return
             self.index = 0
         frame = self.seq.frame(self.index)
-        stamp = self.get_clock().now().to_msg()  # live stamp; the dataset time is irrelevant downstream
+        stamp = (
+            self.get_clock().now().to_msg()
+        )  # live stamp; the dataset time is irrelevant downstream
 
         color = self.bridge.cv2_to_imgmsg(frame.rgb, encoding="rgb8")
         depth = self.bridge.cv2_to_imgmsg(frame.depth, encoding="32FC1")
@@ -97,12 +120,16 @@ class RgbdPlayerNode(VslamNodeBase):
             self._publish_ground_truth(gt, stamp)
         self.index += 1
         if self.index == len(self.seq):
-            self.get_logger().info("End of sequence" + (" — looping" if self.loop else ""))
+            self.get_logger().info(
+                "End of sequence" + (" — looping" if self.loop else "")
+            )
 
     def _publish_ground_truth(self, gt: SE3, stamp) -> None:  # noqa: ANN001 - builtin_interfaces/Time
         # datasets give *optical*-frame poses in their own world: publish camera_link in `map`, like the SLAM
         self.first_gt = self.first_gt or gt
-        ps = RosConv.pose_stamped(MapConvention.ground_truth(self.first_gt, gt), Frames.MAP, stamp)
+        ps = RosConv.pose_stamped(
+            MapConvention.ground_truth(self.first_gt, gt), Frames.MAP, stamp
+        )
         self.gt_pub.publish(ps)
         if self.index % 3 == 0:  # thin the path a little
             self.gt_path.poses.append(ps)

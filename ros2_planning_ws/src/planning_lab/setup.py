@@ -26,13 +26,16 @@ setup(
     maintainer="Ashrith Sagar",
     maintainer_email="ashrithy@wilp.bits-pilani.ac.in",
     description="Webinar 4: A*, D* Lite and a genetic-algorithm waypoint planner replanning around moving "
-                "people, benchmarked against the static-map optimum. Overlay on the W1 sensor_motion_lab workspace.",
+    "people, benchmarked against the static-map optimum. Overlay on the W1 sensor_motion_lab workspace.",
     license="MIT",
     tests_require=["pytest"],
     entry_points={
         "console_scripts": [
             # Each node class exposes a `main` classmethod (no free-floating functions).
-            *(f"{exe} = {package_name}.ros.{mod_cls}.main" for exe, mod_cls in NODES.items()),
+            *(
+                f"{exe} = {package_name}.ros.{mod_cls}.main"
+                for exe, mod_cls in NODES.items()
+            ),
             f"planning_benchmark = {package_name}.benchmark:BenchmarkApp.main",
         ],
     },

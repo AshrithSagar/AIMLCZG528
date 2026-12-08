@@ -63,14 +63,24 @@ class VelocityMotionModel(MotionModel[VelocityCommand]):
     """
 
     def __init__(
-        self, alphas: tuple[float, float, float, float, float, float] = (0.1, 0.01, 0.01, 0.1, 0.01, 0.01)
+        self,
+        alphas: tuple[float, float, float, float, float, float] = (
+            0.1,
+            0.01,
+            0.01,
+            0.1,
+            0.01,
+            0.01,
+        ),
     ) -> None:
         self.a = alphas
 
     def predict(self, pose: Pose2D, u: VelocityCommand) -> Pose2D:
         return self._move(pose, u.v, u.w, 0.0, u.dt)
 
-    def sample(self, pose: Pose2D, u: VelocityCommand, rng: np.random.Generator) -> Pose2D:
+    def sample(
+        self, pose: Pose2D, u: VelocityCommand, rng: np.random.Generator
+    ) -> Pose2D:
         a1, a2, a3, a4, a5, a6 = self.a
         v2, w2 = u.v**2, u.w**2
         v = u.v + self._noise(rng, a1 * v2 + a2 * w2)
@@ -96,13 +106,17 @@ class OdometryMotionModel(MotionModel[OdometryReading]):
     The same three steps are applied to our pose estimate. Noise: each step is a bit off: alpha1..alpha4.
     """
 
-    def __init__(self, alphas: tuple[float, float, float, float] = (0.05, 0.05, 0.05, 0.05)) -> None:
+    def __init__(
+        self, alphas: tuple[float, float, float, float] = (0.05, 0.05, 0.05, 0.05)
+    ) -> None:
         self.a = alphas
 
     def predict(self, pose: Pose2D, u: OdometryReading) -> Pose2D:
         return self._apply(pose, *self.decompose(u))
 
-    def sample(self, pose: Pose2D, u: OdometryReading, rng: np.random.Generator) -> Pose2D:
+    def sample(
+        self, pose: Pose2D, u: OdometryReading, rng: np.random.Generator
+    ) -> Pose2D:
         a1, a2, a3, a4 = self.a
         rot1, trans, rot2 = self.decompose(u)
         rot1_n = rot1 - self._noise(rng, a1 * rot1**2 + a2 * trans**2)
@@ -115,7 +129,11 @@ class OdometryMotionModel(MotionModel[OdometryReading]):
         p, c = u.previous, u.current
         trans = math.hypot(c.x - p.x, c.y - p.y)
         # turning in place: the direction of a ~0 m move is meaningless, so put all the turn in rot2
-        rot1 = Angle.wrap(math.atan2(c.y - p.y, c.x - p.x) - p.theta) if trans > 1e-4 else 0.0
+        rot1 = (
+            Angle.wrap(math.atan2(c.y - p.y, c.x - p.x) - p.theta)
+            if trans > 1e-4
+            else 0.0
+        )
         rot2 = Angle.wrap(c.theta - p.theta - rot1)
         return rot1, trans, rot2
 
@@ -123,5 +141,7 @@ class OdometryMotionModel(MotionModel[OdometryReading]):
     def _apply(pose: Pose2D, rot1: float, trans: float, rot2: float) -> Pose2D:
         heading = pose.theta + rot1
         return Pose2D(
-            pose.x + trans * math.cos(heading), pose.y + trans * math.sin(heading), Angle.wrap(heading + rot2)
+            pose.x + trans * math.cos(heading),
+            pose.y + trans * math.sin(heading),
+            Angle.wrap(heading + rot2),
         )

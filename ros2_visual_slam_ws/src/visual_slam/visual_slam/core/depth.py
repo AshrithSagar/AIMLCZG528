@@ -34,7 +34,9 @@ class DepthEstimator(ABC):
         depth = np.asarray(self._estimate(rgb), dtype=np.float32)
         self.last_ms = 1000.0 * (time.perf_counter() - t0)
         if depth.shape != rgb.shape[:2]:
-            raise ValueError(f"{self.name}: depth {depth.shape} does not match the image {rgb.shape[:2]}")
+            raise ValueError(
+                f"{self.name}: depth {depth.shape} does not match the image {rgb.shape[:2]}"
+            )
         return depth
 
     def frame(self, frame: RgbdFrame) -> RgbdFrame:
@@ -58,7 +60,11 @@ class DepthAnythingEstimator(DepthEstimator):
         self.rt = TorchRuntime(device)
         transformers = TorchRuntime.require("transformers")
         self.processor = transformers.AutoImageProcessor.from_pretrained(model_id)
-        self.net = transformers.AutoModelForDepthEstimation.from_pretrained(model_id).eval().to(self.rt.device)
+        self.net = (
+            transformers.AutoModelForDepthEstimation.from_pretrained(model_id)
+            .eval()
+            .to(self.rt.device)
+        )
         self.model_id = model_id
 
     @property
@@ -69,9 +75,12 @@ class DepthAnythingEstimator(DepthEstimator):
         torch = self.rt.torch
         inputs = self.processor(images=rgb, return_tensors="pt").to(self.rt.device)
         with self.rt.no_grad():
-            pred = self.net(**inputs).predicted_depth  # (1, h, w) at the network's resolution
-            pred = torch.nn.functional.interpolate(pred[:, None], size=rgb.shape[:2], mode="bicubic",
-                                                   align_corners=False)[0, 0]
+            pred = self.net(
+                **inputs
+            ).predicted_depth  # (1, h, w) at the network's resolution
+            pred = torch.nn.functional.interpolate(
+                pred[:, None], size=rgb.shape[:2], mode="bicubic", align_corners=False
+            )[0, 0]
         return pred.clamp(min=0.0).cpu().numpy()
 
 
@@ -79,7 +88,13 @@ class DepthEstimatorFactory:
     NAMES: ClassVar[tuple[str, ...]] = ("depth_anything",)
 
     @classmethod
-    def create(cls, kind: str = "depth_anything", model_id: str = "", device: str = "cpu") -> DepthEstimator:
+    def create(
+        cls, kind: str = "depth_anything", model_id: str = "", device: str = "cpu"
+    ) -> DepthEstimator:
         if kind == "depth_anything":
-            return DepthAnythingEstimator(model_id or DepthAnythingEstimator.DEFAULT_MODEL, device)
-        raise ValueError(f"unknown depth estimator '{kind}', expected one of {cls.NAMES}")
+            return DepthAnythingEstimator(
+                model_id or DepthAnythingEstimator.DEFAULT_MODEL, device
+            )
+        raise ValueError(
+            f"unknown depth estimator '{kind}', expected one of {cls.NAMES}"
+        )

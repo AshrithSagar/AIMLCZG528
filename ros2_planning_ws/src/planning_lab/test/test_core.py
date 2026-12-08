@@ -10,7 +10,14 @@ import pytest
 from planning_lab.core.genetic import GaConfig, GeneticPlanner
 from planning_lab.core.grid import PlanningGrid
 from planning_lab.core.metrics import PathQuality
-from planning_lab.core.navigation import Crowd, NavConfig, NavigationSimulator, ObstaclePredictor, PurePursuit, Walker
+from planning_lab.core.navigation import (
+    Crowd,
+    NavConfig,
+    NavigationSimulator,
+    ObstaclePredictor,
+    PurePursuit,
+    Walker,
+)
 from planning_lab.core.planners import AStarPlanner, DStarLitePlanner
 from planning_lab.core.w1 import W1Assets
 from sensor_motion_lab.core import GridMap, GridRasterizer, Pose2D, WorldSpec
@@ -19,7 +26,9 @@ from sensor_motion_lab.core.config import RobotConfig
 
 @pytest.fixture(scope="module")
 def world() -> GridMap:
-    return GridRasterizer(0.05).rasterize(WorldSpec.from_yaml(W1Assets.config_dir() / "world.yaml"))
+    return GridRasterizer(0.05).rasterize(
+        WorldSpec.from_yaml(W1Assets.config_dir() / "world.yaml")
+    )
 
 
 @pytest.fixture()
@@ -27,7 +36,9 @@ def grid(world: GridMap) -> PlanningGrid:
     return PlanningGrid(world)
 
 
-def _queries(grid: PlanningGrid, n: int, seed: int = 0) -> list[tuple[tuple[float, float], tuple[float, float]]]:
+def _queries(
+    grid: PlanningGrid, n: int, seed: int = 0
+) -> list[tuple[tuple[float, float], tuple[float, float]]]:
     rng, out = np.random.default_rng(seed), []
     while len(out) < n:
         s, t = grid.random_free_xy(rng), grid.random_free_xy(rng)
@@ -39,10 +50,16 @@ def _queries(grid: PlanningGrid, n: int, seed: int = 0) -> list[tuple[tuple[floa
 def test_astar_paths_are_collision_free(grid: PlanningGrid) -> None:
     for s, t in _queries(grid, 10):
         res = AStarPlanner(grid).plan(s, t)
-        assert res.success and grid.path_free(res.path[1:-1]) and res.length >= math.dist(s, t) - 1e-9
+        assert (
+            res.success
+            and grid.path_free(res.path[1:-1])
+            and res.length >= math.dist(s, t) - 1e-9
+        )
 
 
-def test_dstar_lite_matches_astar_initially_and_after_changes(grid: PlanningGrid) -> None:
+def test_dstar_lite_matches_astar_initially_and_after_changes(
+    grid: PlanningGrid,
+) -> None:
     for s, t in _queries(grid, 5, seed=1):
         grid.set_obstacles(np.zeros((0, 2)))
         a, d = AStarPlanner(grid), DStarLitePlanner(grid)
@@ -58,22 +75,26 @@ def test_dstar_lite_matches_astar_initially_and_after_changes(grid: PlanningGrid
 
 
 def test_ga_finds_a_collision_free_path(grid: PlanningGrid) -> None:
-    (s, t), = _queries(grid, 1, seed=2)
+    ((s, t),) = _queries(grid, 1, seed=2)
     res = GeneticPlanner(grid, GaConfig(seed=0, generations=60)).plan(s, t)
     assert res.success
 
 
 def test_seeded_ga_is_close_to_reference(grid: PlanningGrid) -> None:
-    (s, t), = _queries(grid, 1, seed=3)
+    ((s, t),) = _queries(grid, 1, seed=3)
     astar = AStarPlanner(grid)
     ref = PathQuality.of(astar.shortcut(astar.plan(s, t).path), grid).length
-    res = GeneticPlanner(grid, GaConfig(seed=0, seed_fraction=0.25, generations=60)).plan(s, t)
+    res = GeneticPlanner(
+        grid, GaConfig(seed=0, seed_fraction=0.25, generations=60)
+    ).plan(s, t)
     assert res.success and res.length <= 1.1 * ref
 
 
 def test_footprint_clearing_lets_the_robot_escape(grid: PlanningGrid) -> None:
-    (s, t), = _queries(grid, 1, seed=4)
-    grid.set_obstacles(np.array([[s[0] + 0.3, s[1]]]))  # an obstacle right next to the robot
+    ((s, t),) = _queries(grid, 1, seed=4)
+    grid.set_obstacles(
+        np.array([[s[0] + 0.3, s[1]]])
+    )  # an obstacle right next to the robot
     assert not grid.is_free(grid.to_cell(*s))
     assert AStarPlanner(grid).plan(s, t).success
 
@@ -102,14 +123,17 @@ def test_navigation_reaches_goal_with_replanning(world: GridMap) -> None:
     robot = RobotConfig.from_yaml(W1Assets.config_dir() / "robot.yaml")
     g = PlanningGrid(world)
     log = NavigationSimulator(g, robot, Crowd.w1_arena(), NavConfig(timeout_s=90)).run(
-        AStarPlanner(g), Pose2D(-2.4, 0.0, 0.3), (2.2, 1.8))
+        AStarPlanner(g), Pose2D(-2.4, 0.0, 0.3), (2.2, 1.8)
+    )
     assert log.report.success and log.report.collisions <= 1
 
 
 def test_episode_monitor_blames_only_a_moving_robot() -> None:
     from planning_lab.core.evaluation import EpisodeConfig, EpisodeMonitor
 
-    m = EpisodeMonitor((5.0, 0.0), EpisodeConfig(robot_radius=0.2, obstacle_radius=0.25))
+    m = EpisodeMonitor(
+        (5.0, 0.0), EpisodeConfig(robot_radius=0.2, obstacle_radius=0.25)
+    )
     far, near = np.array([[3.0, 3.0]]), np.array([[0.3, 0.0]])
     m.step(0.0, (0.0, 0.0), far)
     m.step(1.0, (0.0, 0.0), near)  # walker bumps a stopped robot
@@ -117,4 +141,9 @@ def test_episode_monitor_blames_only_a_moving_robot() -> None:
     m.step(3.0, (0.5, 0.0), np.array([[0.8, 0.0]]))  # robot drives into a walker
     r = m.report()
     assert (r.collisions, r.contacts_while_stopped) == (1, 1)
-    assert r.travelled_m == 0.5 and r.time_s == 3.0 and r.min_clearance_m < 0 and not r.success
+    assert (
+        r.travelled_m == 0.5
+        and r.time_s == 3.0
+        and r.min_clearance_m < 0
+        and not r.success
+    )

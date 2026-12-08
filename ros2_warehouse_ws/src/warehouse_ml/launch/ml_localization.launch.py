@@ -24,12 +24,23 @@ class MlLocalizationLaunch:
         grid = LaunchConfiguration("grid").perform(context)
         ml = grid == "ml"
         nodes = [
-            W2Nodes.localizer(sim_time, grid_size=3 if ml else int(grid), ml=ml),  # ML: 3x3 until the first size
+            W2Nodes.localizer(
+                sim_time, grid_size=3 if ml else int(grid), ml=ml
+            ),  # ML: 3x3 until the first size
             W2Nodes.patrol(sim_time),
         ]
-        return [*nodes, W2Nodes.recommender(sim_time, W2Nodes.str_arg(context, "model_path"))] if ml else nodes
+        return (
+            [
+                *nodes,
+                W2Nodes.recommender(sim_time, W2Nodes.str_arg(context, "model_path")),
+            ]
+            if ml
+            else nodes
+        )
 
 
 def generate_launch_description() -> LaunchDescription:
-    grid = DeclareLaunchArgument("grid", default_value="ml", choices=["ml", "3", "5", "7"])
+    grid = DeclareLaunchArgument(
+        "grid", default_value="ml", choices=["ml", "3", "5", "7"]
+    )
     return SlipSimulation.launch([grid], MlLocalizationLaunch.nodes)

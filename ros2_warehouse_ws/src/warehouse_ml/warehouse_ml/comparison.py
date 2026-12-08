@@ -55,7 +55,9 @@ class GridSizePolicy(ABC):
     def name(self) -> str: ...
 
     @abstractmethod
-    def size_for(self, scan: Scan, estimate: Pose2D, moved: float, turned: float) -> int:
+    def size_for(
+        self, scan: Scan, estimate: Pose2D, moved: float, turned: float
+    ) -> int:
         """The grid size to use for this scan."""
 
 
@@ -69,7 +71,9 @@ class FixedGridSize(GridSizePolicy):
     def name(self) -> str:
         return f"fixed {self.size}x{self.size}"
 
-    def size_for(self, scan: Scan, estimate: Pose2D, moved: float, turned: float) -> int:
+    def size_for(
+        self, scan: Scan, estimate: Pose2D, moved: float, turned: float
+    ) -> int:
         return self.size
 
 
@@ -83,8 +87,12 @@ class LearnedGridSize(GridSizePolicy):
     def name(self) -> str:
         return "ML (3x3/5x5/7x7)"
 
-    def size_for(self, scan: Scan, estimate: Pose2D, moved: float, turned: float) -> int:
-        return self.recommender.recommend(self.features.compute(scan, estimate, moved, turned))
+    def size_for(
+        self, scan: Scan, estimate: Pose2D, moved: float, turned: float
+    ) -> int:
+        return self.recommender.recommend(
+            self.features.compute(scan, estimate, moved, turned)
+        )
 
 
 # ----- the drive ---------------------------------------------------------------------------
@@ -134,52 +142,92 @@ class ClosedLoopDrive:
 
     def __init__(self, world: WarehouseMap, settings: DriveSettings) -> None:
         self.world, self.s = world, settings
-        self.lidar = SimulatedLidar(world, LidarConfig(num_beams=GridFeatures.NUM_BEAMS, fov_deg=270.0))
+        self.lidar = SimulatedLidar(
+            world, LidarConfig(num_beams=GridFeatures.NUM_BEAMS, fov_deg=270.0)
+        )
         self.localizer = BestPoseLocalizer(BeamModel(world))
         self.perfect, self.odometry_model = VelocityMotionModel(), OdometryMotionModel()
         k = settings.odom_noise
         self.wheels = VelocityMotionModel((k, k / 10, k / 10, k, k / 10, k / 10))
 
     def run(self, policy: GridSizePolicy, seed: int) -> RunResult:
-        s, rng = self.s, np.random.default_rng(seed)  # same seed -> same drive, same slips for every policy
+        s, rng = (
+            self.s,
+            np.random.default_rng(seed),
+        )  # same seed -> same drive, same slips for every policy
         follower = RouteFollower(PatrolRoute.laps(s.laps))
         truth = odom = estimate = s.start
-        odom_at_last_scan, result, dt, step = odom, RunResult(policy.name), 1.0 / s.rate_hz, 0
+        odom_at_last_scan, result, dt, step = (
+            odom,
+            RunResult(policy.name),
+            1.0 / s.rate_hz,
+            0,
+        )
 
         while not follower.finished:
             u = follower.command(dt)
             truth, u = self._move_truth(truth, u)
             previous_odom, odom = odom, self._move_odometry(odom, u, rng, result)
-            estimate = self.odometry_model.predict(estimate, OdometryReading(previous_odom, odom))  # predict
+            estimate = self.odometry_model.predict(
+                estimate, OdometryReading(previous_odom, odom)
+            )  # predict
 
             step += 1
             if step % s.scan_every == 0:  # correct
                 scan = self.lidar.measure(truth, rng)
-                moved, turned = odom.distance_to(odom_at_last_scan), odom.theta - odom_at_last_scan.theta
+                moved, turned = (
+                    odom.distance_to(odom_at_last_scan),
+                    odom.theta - odom_at_last_scan.theta,
+                )
                 odom_at_last_scan = odom
                 tic = time.perf_counter()
-                size = policy.size_for(scan, estimate, moved, math.atan2(math.sin(turned), math.cos(turned)))
-                candidates = GridCandidates(size, s.grid_spacing).generate(estimate, rng)
-                estimate = self.localizer.best(self.localizer.evaluate(scan, candidates)).pose
+                size = policy.size_for(
+                    scan,
+                    estimate,
+                    moved,
+                    math.atan2(math.sin(turned), math.cos(turned)),
+                )
+                candidates = GridCandidates(size, s.grid_spacing).generate(
+                    estimate, rng
+                )
+                estimate = self.localizer.best(
+                    self.localizer.evaluate(scan, candidates)
+                ).pose
                 result.seconds += time.perf_counter() - tic
                 result.sizes[size] += 1
                 result.candidates += len(candidates)
             result.errors.append(truth.distance_to(estimate))
         return result
 
-    def _move_truth(self, truth: Pose2D, u: VelocityCommand) -> tuple[Pose2D, VelocityCommand]:
+    def _move_truth(
+        self, truth: Pose2D, u: VelocityCommand
+    ) -> tuple[Pose2D, VelocityCommand]:
         nxt = self.perfect.predict(truth, u)
         if self.world.is_free(nxt.x, nxt.y, clearance=self.s.robot_radius):
             return nxt, u
-        return truth, VelocityCommand(0.0, 0.0, u.dt)  # bumped into something: the wheels stop too
+        return truth, VelocityCommand(
+            0.0, 0.0, u.dt
+        )  # bumped into something: the wheels stop too
 
-    def _move_odometry(self, odom: Pose2D, u: VelocityCommand, rng: np.random.Generator, result: RunResult) -> Pose2D:
+    def _move_odometry(
+        self,
+        odom: Pose2D,
+        u: VelocityCommand,
+        rng: np.random.Generator,
+        result: RunResult,
+    ) -> Pose2D:
         s = self.s
-        odom = self.wheels.sample(odom, VelocityCommand(u.v, u.w * (1.0 + s.odom_turn_bias), u.dt), rng)
+        odom = self.wheels.sample(
+            odom, VelocityCommand(u.v, u.w * (1.0 + s.odom_turn_bias), u.dt), rng
+        )
         if u.v and rng.random() < s.slip_rate * u.dt:  # a wheel slips: odometry jumps
             result.slips += 1
             direction = rng.uniform(-math.pi, math.pi)
-            odom = odom.offset(s.slip_size * math.cos(direction), s.slip_size * math.sin(direction), rng.normal(0, 0.05))
+            odom = odom.offset(
+                s.slip_size * math.cos(direction),
+                s.slip_size * math.sin(direction),
+                rng.normal(0, 0.05),
+            )
         return odom
 
 
@@ -192,7 +240,9 @@ class ComparisonTable:
 
     def row(self, r: RunResult) -> str:
         errors = np.array(r.errors)
-        used = ", ".join(f"{k}x{k} {100 * v / r.scans:.0f}%" for k, v in sorted(r.sizes.items()))
+        used = ", ".join(
+            f"{k}x{k} {100 * v / r.scans:.0f}%" for k, v in sorted(r.sizes.items())
+        )
         return (
             f"{r.policy:<18} {r.candidates / r.scans:>15.0f} {1000 * r.seconds / r.scans:>8.1f} "
             f"{errors.mean():>9.3f} m {100 * (errors > self.off_track).mean():>12.0f}%  {used}"
@@ -205,24 +255,42 @@ class ComparisonTable:
 class CompareApp:
     @staticmethod
     def main() -> None:
-        parser = argparse.ArgumentParser(description="Grid localisation with and without ML, side by side.")
+        parser = argparse.ArgumentParser(
+            description="Grid localisation with and without ML, side by side."
+        )
         parser.add_argument("--laps", type=int, default=1)
-        parser.add_argument("--seeds", type=int, default=2, help="drives to average over")
+        parser.add_argument(
+            "--seeds", type=int, default=2, help="drives to average over"
+        )
         parser.add_argument("--slip-size", type=float, default=DriveSettings.slip_size)
         parser.add_argument("--slip-rate", type=float, default=DriveSettings.slip_rate)
-        parser.add_argument("--model", type=Path, default=GridModelFile.DEFAULT, help="from train_grid_model")
-        parser.add_argument("--world", type=Path, default=None, help="warehouse.yaml (default: the installed one)")
+        parser.add_argument(
+            "--model",
+            type=Path,
+            default=GridModelFile.DEFAULT,
+            help="from train_grid_model",
+        )
+        parser.add_argument(
+            "--world",
+            type=Path,
+            default=None,
+            help="warehouse.yaml (default: the installed one)",
+        )
         args = parser.parse_args()
 
         world = WarehouseMap.from_yaml(args.world or CompareApp._installed_world())
         if GridModelFile.ensure(args.model) is not None:
             print(f"no model at {args.model}: trained one from the shipped dataset")
-        settings = DriveSettings(laps=args.laps, slip_size=args.slip_size, slip_rate=args.slip_rate)
+        settings = DriveSettings(
+            laps=args.laps, slip_size=args.slip_size, slip_rate=args.slip_rate
+        )
         drive = ClosedLoopDrive(world, settings)
         policies: list[GridSizePolicy] = [
             FixedGridSize(3),
             FixedGridSize(7),
-            LearnedGridSize(GridRecommender(args.model), GridFeatures(BeamModel(world))),
+            LearnedGridSize(
+                GridRecommender(args.model), GridFeatures(BeamModel(world))
+            ),
         ]
 
         results = []
@@ -232,7 +300,10 @@ class CompareApp:
             for r in runs[1:]:
                 merged = merged.merge(r)
             results.append(merged)
-            print(f"  ran {policy.name} ({merged.scans} scans, {merged.slips} slips)", flush=True)
+            print(
+                f"  ran {policy.name} ({merged.scans} scans, {merged.slips} slips)",
+                flush=True,
+            )
         print()
         print(ComparisonTable(settings.off_track).render(results))
 
@@ -241,6 +312,15 @@ class CompareApp:
         try:
             from ament_index_python.packages import get_package_share_directory
 
-            return Path(get_package_share_directory("warehouse_description")) / "config" / "warehouse.yaml"
+            return (
+                Path(get_package_share_directory("warehouse_description"))
+                / "config"
+                / "warehouse.yaml"
+            )
         except (ImportError, LookupError):
-            return Path(__file__).resolve().parents[2] / "warehouse_description" / "config" / "warehouse.yaml"
+            return (
+                Path(__file__).resolve().parents[2]
+                / "warehouse_description"
+                / "config"
+                / "warehouse.yaml"
+            )

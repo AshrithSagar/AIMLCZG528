@@ -24,8 +24,15 @@ class RobotTfNode(WarehouseNode):
 
     def _on_truth(self, msg: Odometry) -> None:
         t = TransformStamped()
-        t.header.stamp, t.header.frame_id, t.child_frame_id = msg.header.stamp, self.MAP_FRAME, self.BASE_FRAME
+        t.header.stamp, t.header.frame_id, t.child_frame_id = (
+            msg.header.stamp,
+            self.MAP_FRAME,
+            self.BASE_FRAME,
+        )
         p = msg.pose.pose
-        t.transform.translation.x, t.transform.translation.y = p.position.x, p.position.y
+        t.transform.translation.x, t.transform.translation.y = (
+            p.position.x,
+            p.position.y,
+        )
         t.transform.rotation = p.orientation
         self.broadcaster.sendTransform(t)

@@ -36,7 +36,9 @@ class GridRecommenderNode(WarehouseNode):
     def __init__(self) -> None:
         super().__init__("grid_recommender_node")
         self.recommender = GridRecommender(
-            self._model_file(Path(self.param("model_path", str(GridModelFile.DEFAULT))).expanduser())
+            self._model_file(
+                Path(self.param("model_path", str(GridModelFile.DEFAULT))).expanduser()
+            )
         )
         self.features = GridFeatures(BeamModel(self.world))
         self.estimate: Pose2D | None = None
@@ -51,7 +53,9 @@ class GridRecommenderNode(WarehouseNode):
 
     def _model_file(self, path: Path) -> Path:
         if not path.exists():
-            self.get_logger().info(f"No model at {path} yet: training one from the shipped dataset ...")
+            self.get_logger().info(
+                f"No model at {path} yet: training one from the shipped dataset ..."
+            )
             self.get_logger().info("\n" + str(GridModelFile.ensure(path)))
         self.get_logger().info(f"Using the model in {path}")
         return path
@@ -67,7 +71,10 @@ class GridRecommenderNode(WarehouseNode):
         if self.estimate is None or self.odom is None:
             return
         prev = self.odom_at_last_scan or self.odom
-        moved, turned = self.odom.distance_to(prev), Angle.wrap(self.odom.theta - prev.theta)
+        moved, turned = (
+            self.odom.distance_to(prev),
+            Angle.wrap(self.odom.theta - prev.theta),
+        )
         self.odom_at_last_scan = self.odom
 
         x = self.features.compute(Convert.scan(msg), self.estimate, moved, turned)

@@ -46,20 +46,29 @@ class GridChoice:
 
 
 class GridDatasetGenerator:
-    def __init__(self, world: WarehouseMap, choice: GridChoice | None = None, seed: int = 0) -> None:
+    def __init__(
+        self, world: WarehouseMap, choice: GridChoice | None = None, seed: int = 0
+    ) -> None:
         self.world, self.choice = world, choice or GridChoice()
         self.rng = np.random.default_rng(seed)
-        self.lidar = SimulatedLidar(world, LidarConfig(num_beams=GridFeatures.NUM_BEAMS, fov_deg=270.0))
+        self.lidar = SimulatedLidar(
+            world, LidarConfig(num_beams=GridFeatures.NUM_BEAMS, fov_deg=270.0)
+        )
         model = BeamModel(world)
         self.features = GridFeatures(model)
         self.localizer = BestPoseLocalizer(model)
 
     def row(self) -> tuple[np.ndarray, int | None]:
         truth = self._random_free_pose()
-        moved, turned = self.rng.uniform(0.0, 0.08), self.rng.uniform(-0.1, 0.1)  # since the last scan
+        moved, turned = (
+            self.rng.uniform(0.0, 0.08),
+            self.rng.uniform(-0.1, 0.1),
+        )  # since the last scan
         estimate = truth.offset(*self._estimate_error())
         scan = self.lidar.measure(truth, self.rng)
-        return self.features.compute(scan, estimate, moved, turned), self._label(scan, estimate, truth)
+        return self.features.compute(scan, estimate, moved, turned), self._label(
+            scan, estimate, truth
+        )
 
     def generate(self, rows: int) -> tuple[np.ndarray, np.ndarray]:
         data = [(x, y) for x, y in (self.row() for _ in range(rows)) if y is not None]
@@ -67,9 +76,17 @@ class GridDatasetGenerator:
 
     def _estimate_error(self) -> tuple[float, float, float]:
         """How wrong the estimate is: a little drift half of the time, a slip of 0.1-0.45 m the other half."""
-        size = self.rng.uniform(0.1, 0.45) if self.rng.random() < 0.5 else abs(self.rng.normal(0.0, 0.04))
+        size = (
+            self.rng.uniform(0.1, 0.45)
+            if self.rng.random() < 0.5
+            else abs(self.rng.normal(0.0, 0.04))
+        )
         direction = self.rng.uniform(-math.pi, math.pi)
-        return size * math.cos(direction), size * math.sin(direction), self.rng.normal(0.0, 0.03)
+        return (
+            size * math.cos(direction),
+            size * math.sin(direction),
+            self.rng.normal(0.0, 0.03),
+        )
 
     def _label(self, scan: Scan, estimate: Pose2D, truth: Pose2D) -> int | None:
         """Index of the smallest grid whose best candidate is close to the truth; None if none is."""
@@ -83,7 +100,10 @@ class GridDatasetGenerator:
 
     def _random_free_pose(self) -> Pose2D:
         while True:
-            x, y = self.rng.uniform(0.0, self.world.width), self.rng.uniform(0.0, self.world.height)
+            x, y = (
+                self.rng.uniform(0.0, self.world.width),
+                self.rng.uniform(0.0, self.world.height),
+            )
             if self.world.is_free(x, y, clearance=0.25):
                 return Pose2D(x, y, self.rng.uniform(-math.pi, math.pi))
 
@@ -94,7 +114,14 @@ class GridDatasetFile:
     @staticmethod
     def save(path: Path, x: np.ndarray, y: np.ndarray) -> None:
         header = ",".join([*GridFeatures.names(), "label"])
-        np.savetxt(path, np.column_stack([x, y]), delimiter=",", header=header, comments="", fmt="%.5g")
+        np.savetxt(
+            path,
+            np.column_stack([x, y]),
+            delimiter=",",
+            header=header,
+            comments="",
+            fmt="%.5g",
+        )
 
     @staticmethod
     def load(path: Path) -> tuple[np.ndarray, np.ndarray]:
@@ -107,12 +134,27 @@ class GenerateDatasetApp:
     def main() -> None:
         from ament_index_python.packages import get_package_share_directory
 
-        parser = argparse.ArgumentParser(description="Generate the grid-size dataset in simulation.")
-        parser.add_argument("--rows", type=int, default=3000, help="attempts; rows no grid can fix are dropped")
+        parser = argparse.ArgumentParser(
+            description="Generate the grid-size dataset in simulation."
+        )
+        parser.add_argument(
+            "--rows",
+            type=int,
+            default=3000,
+            help="attempts; rows no grid can fix are dropped",
+        )
         parser.add_argument("--out", type=Path, default=Path("grid_dataset.csv"))
         parser.add_argument("--seed", type=int, default=0)
         args = parser.parse_args()
-        world_yaml = Path(get_package_share_directory("warehouse_description")) / "config" / "warehouse.yaml"
-        x, y = GridDatasetGenerator(WarehouseMap.from_yaml(world_yaml), seed=args.seed).generate(args.rows)
+        world_yaml = (
+            Path(get_package_share_directory("warehouse_description"))
+            / "config"
+            / "warehouse.yaml"
+        )
+        x, y = GridDatasetGenerator(
+            WarehouseMap.from_yaml(world_yaml), seed=args.seed
+        ).generate(args.rows)
         GridDatasetFile.save(args.out, x, y)
-        print(f"wrote {len(y)} rows to {args.out}; label counts (3x3, 5x5, 7x7): {np.bincount(y, minlength=3)}")
+        print(
+            f"wrote {len(y)} rows to {args.out}; label counts (3x3, 5x5, 7x7): {np.bincount(y, minlength=3)}"
+        )

@@ -39,7 +39,9 @@ class EpisodeReport:
 class EpisodeMonitor:
     """Feed it the true robot position and the obstacles each step; it counts contacts, clearance and progress."""
 
-    def __init__(self, goal: tuple[float, float], config: EpisodeConfig = EpisodeConfig()) -> None:
+    def __init__(
+        self, goal: tuple[float, float], config: EpisodeConfig = EpisodeConfig()
+    ) -> None:
         self.cfg, self.goal = config, goal
         self.t0: float | None = None
         self.t = 0.0
@@ -56,7 +58,13 @@ class EpisodeMonitor:
     def finished(self) -> bool:
         return self.success
 
-    def step(self, t: float, xy: tuple[float, float], obstacles: FloatArray, safety_stop: bool = False) -> None:
+    def step(
+        self,
+        t: float,
+        xy: tuple[float, float],
+        obstacles: FloatArray,
+        safety_stop: bool = False,
+    ) -> None:
         if self.success:
             return
         if self.t0 is None:
@@ -80,11 +88,20 @@ class EpisodeMonitor:
 
     def report(self) -> EpisodeReport:
         elapsed = 0.0 if self.t0 is None else self.t - self.t0
-        return EpisodeReport(self.success, elapsed, self.travelled, self.collisions,
-                             self.contacts_while_stopped, self.min_clearance, self.stopped_s)
+        return EpisodeReport(
+            self.success,
+            elapsed,
+            self.travelled,
+            self.collisions,
+            self.contacts_while_stopped,
+            self.min_clearance,
+            self.stopped_s,
+        )
 
     def _gap(self, xy: tuple[float, float], obstacles: FloatArray) -> float:
         if not len(obstacles):
             return math.inf
-        d = float(np.min(np.linalg.norm(np.asarray(obstacles) - np.asarray(xy), axis=1)))
+        d = float(
+            np.min(np.linalg.norm(np.asarray(obstacles) - np.asarray(xy), axis=1))
+        )
         return d - self.cfg.obstacle_radius - self.cfg.robot_radius

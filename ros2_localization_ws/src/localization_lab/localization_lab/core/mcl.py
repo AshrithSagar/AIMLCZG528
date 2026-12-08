@@ -45,7 +45,7 @@ class MclConfig:
     max_beams: int = 60
     resample_threshold: float = 0.5  # resample when N_eff < threshold * N
     alpha_slow: float = 0.001  # augmented MCL = Nav2 AMCL recovery_alpha_slow/fast (Nav2 default 0.0 = off;
-                               # 0.001 / 0.1 are the values its docs suggest)
+    # 0.001 / 0.1 are the values its docs suggest)
     alpha_fast: float = 0.1
     proposal_std_xy: float = 0.3  # spread of particles injected around a learned guess
     proposal_std_theta: float = 0.3
@@ -55,15 +55,25 @@ class MclConfig:
 class MonteCarloLocalizer(Localizer):
     name = "mcl"
 
-    def __init__(self, grid: GridMap, range_max: float, config: MclConfig = MclConfig(),
-                 proposal: PoseProposal | None = None, seed: int = 0) -> None:
+    def __init__(
+        self,
+        grid: GridMap,
+        range_max: float,
+        config: MclConfig = MclConfig(),
+        proposal: PoseProposal | None = None,
+        seed: int = 0,
+    ) -> None:
         super().__init__()
         self.cfg = config
         self.rng = np.random.default_rng(seed)
         self.free = FreeSpace(grid)
         self.motion = OdometryMotionModel(config.noise, self.rng)
-        self.sensor = LikelihoodFieldModel(grid, LikelihoodFieldParams.nav2_amcl_defaults(), range_max,
-                                           config.max_beams)
+        self.sensor = LikelihoodFieldModel(
+            grid,
+            LikelihoodFieldParams.nav2_amcl_defaults(),
+            range_max,
+            config.max_beams,
+        )
         self.proposal = proposal
         if proposal is not None:
             self.name = "mcl_ml"
@@ -80,17 +90,24 @@ class MonteCarloLocalizer(Localizer):
         self.weights[:] = 1.0 / self.cfg.num_particles
         self.w_slow = self.w_fast = 0.0
 
-    def reset_at(self, pose: Pose2D, std_xy: float = 0.25, std_theta: float = 0.2) -> None:
+    def reset_at(
+        self, pose: Pose2D, std_xy: float = 0.25, std_theta: float = 0.2
+    ) -> None:
         self.particles = self._gaussian(pose, self.cfg.num_particles, std_xy, std_theta)
         self.weights[:] = 1.0 / self.cfg.num_particles
         self.w_slow = self.w_fast = 0.0
 
     # ----- Bayes filter ---------------------------------------------------- #
     def predict(self, odom_prev: Pose2D, odom_curr: Pose2D) -> None:
-        self.particles = self.motion.sample(self.particles, OdometryControl(odom_prev, odom_curr))
+        self.particles = self.motion.sample(
+            self.particles, OdometryControl(odom_prev, odom_curr)
+        )
 
     def correct(self, scan: Scan) -> None:
-        ll = self.sensor.log_likelihood(scan, self.particles) / self.cfg.likelihood_temperature
+        ll = (
+            self.sensor.log_likelihood(scan, self.particles)
+            / self.cfg.likelihood_temperature
+        )
         # particles inside obstacles are impossible
         ll[~self.free.contains(self.particles[:, :2])] = -np.inf
         m = np.max(ll)
@@ -100,7 +117,10 @@ class MonteCarloLocalizer(Localizer):
         lik = np.exp(ll - m)
         w = self.weights * lik
         # average (un-normalised) likelihood drives augmented MCL; per-beam geometric mean keeps it O(1)
-        avg = float(np.exp(m / max(self.cfg.max_beams, 1)) * (self.weights @ lik) ** (1.0 / max(self.cfg.max_beams, 1)))
+        avg = float(
+            np.exp(m / max(self.cfg.max_beams, 1))
+            * (self.weights @ lik) ** (1.0 / max(self.cfg.max_beams, 1))
+        )
         if self.w_slow == 0.0:
             self.w_slow = self.w_fast = avg
         self.w_slow += self.cfg.alpha_slow * (avg - self.w_slow)
@@ -123,7 +143,11 @@ class MonteCarloLocalizer(Localizer):
         positions = (self.rng.random() + np.arange(n)) / n
         idx = np.minimum(np.searchsorted(np.cumsum(self.weights), positions), n - 1)
         self.particles = self.particles[idx]
-        p_random = max(0.0, 1.0 - self.w_fast / self.w_slow) if self.w_slow > 0 and self.cfg.alpha_slow > 0 else 0.0
+        p_random = (
+            max(0.0, 1.0 - self.w_fast / self.w_slow)
+            if self.w_slow > 0 and self.cfg.alpha_slow > 0
+            else 0.0
+        )
         n_inj = int(self.rng.binomial(n, min(p_random, 0.5)))
         self.injected = n_inj
         if n_inj:
@@ -135,13 +159,28 @@ class MonteCarloLocalizer(Localizer):
         guess = self.proposal.propose(scan) if self.proposal is not None else None
         if guess is None:
             return self.free.sample(n, self.rng)
-        half = n // 2  # half around the learned guess, half uniform (the guess can be wrong)
-        return np.vstack((self._gaussian(guess, half, self.cfg.proposal_std_xy, self.cfg.proposal_std_theta),
-                          self.free.sample(n - half, self.rng)))
+        half = (
+            n // 2
+        )  # half around the learned guess, half uniform (the guess can be wrong)
+        return np.vstack(
+            (
+                self._gaussian(
+                    guess, half, self.cfg.proposal_std_xy, self.cfg.proposal_std_theta
+                ),
+                self.free.sample(n - half, self.rng),
+            )
+        )
 
-    def _gaussian(self, pose: Pose2D, n: int, std_xy: float, std_th: float) -> FloatArray:
-        return np.column_stack((self.rng.normal(pose.x, std_xy, n), self.rng.normal(pose.y, std_xy, n),
-                                self.rng.normal(pose.theta, std_th, n)))
+    def _gaussian(
+        self, pose: Pose2D, n: int, std_xy: float, std_th: float
+    ) -> FloatArray:
+        return np.column_stack(
+            (
+                self.rng.normal(pose.x, std_xy, n),
+                self.rng.normal(pose.y, std_xy, n),
+                self.rng.normal(pose.theta, std_th, n),
+            )
+        )
 
     def global_localize_with_proposal(self, scan: Scan) -> bool:
         """ML 'one-shot' initialisation: seed the cloud around the learned guess (plus some uniform)."""

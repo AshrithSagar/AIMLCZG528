@@ -29,7 +29,9 @@ class RigConfig:
 class GazeboWorldWriter:
     NAME = "vslam_room"
 
-    def __init__(self, scene: SceneSpec | None = None, rig: RigConfig | None = None) -> None:
+    def __init__(
+        self, scene: SceneSpec | None = None, rig: RigConfig | None = None
+    ) -> None:
         self.scene = scene or SceneSpec.default_room()
         self.rig = rig or RigConfig()
 
@@ -38,7 +40,11 @@ class GazeboWorldWriter:
         textures = TextureBank().write_png(root / "textures")
         models = []
         for box in self.scene.boxes:
-            models += self._room(box, textures) if box.inverted else [self._box(box, textures[6 * box.texture % len(textures)])]
+            models += (
+                self._room(box, textures)
+                if box.inverted
+                else [self._box(box, textures[6 * box.texture % len(textures)])]
+            )
         sdf = self._world("\n".join(models) + "\n" + self._rig())
         out = root / f"{self.NAME}.sdf"
         out.write_text(sdf, encoding="utf-8")
@@ -56,14 +62,19 @@ class GazeboWorldWriter:
             ("wall_y_lo", (cx, cy - sy / 2 - t / 2, cz), (sx, t, sz), 2),
             ("wall_y_hi", (cx, cy + sy / 2 + t / 2, cz), (sx, t, sz), 3),
         ]
-        return [self._box(TexturedBox(f"room_{n}", c, s, k), textures[k % len(textures)]) for n, c, s, k in parts]
+        return [
+            self._box(TexturedBox(f"room_{n}", c, s, k), textures[k % len(textures)])
+            for n, c, s, k in parts
+        ]
 
     @staticmethod
     def _box(b: TexturedBox, texture: Path) -> str:
         geom = f"<geometry><box><size>{b.size[0]} {b.size[1]} {b.size[2]}</size></box></geometry>"
-        mat = (f"<material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse>"
-               f"<pbr><metal><albedo_map>{texture.resolve()}</albedo_map><metalness>0</metalness>"
-               f"<roughness>1</roughness></metal></pbr></material>")
+        mat = (
+            f"<material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse>"
+            f"<pbr><metal><albedo_map>{texture.resolve()}</albedo_map><metalness>0</metalness>"
+            f"<roughness>1</roughness></metal></pbr></material>"
+        )
         return f"""    <model name="{b.name}"><static>true</static>
       <pose>{b.center[0]} {b.center[1]} {b.center[2]} 0 0 0</pose>
       <link name="link"><collision name="c">{geom}</collision><visual name="v">{geom}{mat}</visual></link>

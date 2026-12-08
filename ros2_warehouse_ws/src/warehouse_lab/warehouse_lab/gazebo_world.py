@@ -43,7 +43,9 @@ class GazeboWorldWriter:
         wall = b.name.startswith("wall")
         h = self.WALL_HEIGHT if wall else self.SHELF_HEIGHT
         colour = "0.6 0.6 0.6 1" if wall else "0.85 0.55 0.2 1"
-        geometry = f"<geometry><box><size>{b.size_x} {b.size_y} {h}</size></box></geometry>"
+        geometry = (
+            f"<geometry><box><size>{b.size_x} {b.size_y} {h}</size></box></geometry>"
+        )
         return f"""    <model name="{b.name}"><static>true</static><pose>{b.x} {b.y} {h / 2} 0 0 0</pose>
       <link name="link">
         <collision name="c">{geometry}</collision>

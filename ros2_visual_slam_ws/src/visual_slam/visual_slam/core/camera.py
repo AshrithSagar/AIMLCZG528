@@ -31,10 +31,14 @@ class PinholeCamera:
         return cls(525.0, 525.0, 319.5, 239.5, 640, 480)
 
     @classmethod
-    def from_k(cls, k: list[float] | FloatArray, width: int, height: int) -> PinholeCamera:
+    def from_k(
+        cls, k: list[float] | FloatArray, width: int, height: int
+    ) -> PinholeCamera:
         """From a row-major 3x3 K matrix (sensor_msgs/CameraInfo.k)."""
         k = np.asarray(k, dtype=np.float64).ravel()
-        return cls(float(k[0]), float(k[4]), float(k[2]), float(k[5]), int(width), int(height))
+        return cls(
+            float(k[0]), float(k[4]), float(k[2]), float(k[5]), int(width), int(height)
+        )
 
     @classmethod
     def from_fov(cls, hfov_rad: float, width: int, height: int) -> PinholeCamera:
@@ -45,11 +49,19 @@ class PinholeCamera:
     # ----- geometry ----------------------------------------------------------
     @property
     def k(self) -> FloatArray:
-        return np.array([[self.fx, 0.0, self.cx], [0.0, self.fy, self.cy], [0.0, 0.0, 1.0]])
+        return np.array(
+            [[self.fx, 0.0, self.cx], [0.0, self.fy, self.cy], [0.0, 0.0, 1.0]]
+        )
 
     def scaled(self, factor: float) -> PinholeCamera:
-        return PinholeCamera(self.fx * factor, self.fy * factor, self.cx * factor, self.cy * factor,
-                             int(round(self.width * factor)), int(round(self.height * factor)))
+        return PinholeCamera(
+            self.fx * factor,
+            self.fy * factor,
+            self.cx * factor,
+            self.cy * factor,
+            int(round(self.width * factor)),
+            int(round(self.height * factor)),
+        )
 
     def backproject(self, uv: FloatArray, depth: FloatArray) -> FloatArray:
         """(N, 2) pixels + (N,) metric depth -> (N, 3) points in the optical frame."""
@@ -59,12 +71,19 @@ class PinholeCamera:
 
     def project(self, points: FloatArray) -> FloatArray:
         z = points[:, 2]
-        return np.column_stack((self.fx * points[:, 0] / z + self.cx, self.fy * points[:, 1] / z + self.cy))
+        return np.column_stack(
+            (self.fx * points[:, 0] / z + self.cx, self.fy * points[:, 1] / z + self.cy)
+        )
 
     def ray_directions(self) -> FloatArray:
         """(H, W, 3) unit-depth ray directions (z = 1) for every pixel."""
-        u, v = np.meshgrid(np.arange(self.width, dtype=np.float64), np.arange(self.height, dtype=np.float64))
-        return np.dstack(((u - self.cx) / self.fx, (v - self.cy) / self.fy, np.ones_like(u)))
+        u, v = np.meshgrid(
+            np.arange(self.width, dtype=np.float64),
+            np.arange(self.height, dtype=np.float64),
+        )
+        return np.dstack(
+            ((u - self.cx) / self.fx, (v - self.cy) / self.fy, np.ones_like(u))
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -77,7 +96,11 @@ class RgbdFrame:
 
     @property
     def gray(self) -> NDArray[np.uint8]:
-        return (0.299 * self.rgb[..., 0] + 0.587 * self.rgb[..., 1] + 0.114 * self.rgb[..., 2]).astype(np.uint8)
+        return (
+            0.299 * self.rgb[..., 0]
+            + 0.587 * self.rgb[..., 1]
+            + 0.114 * self.rgb[..., 2]
+        ).astype(np.uint8)
 
     def depth_at(self, uv: FloatArray) -> FloatArray:
         """Nearest-pixel depth lookup; invalid -> 0."""

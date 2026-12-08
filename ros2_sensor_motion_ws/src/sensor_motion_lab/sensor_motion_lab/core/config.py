@@ -31,7 +31,8 @@ class RobotConfig:
         return cls(
             drive=DriveGeometry(float(w["radius"]), float(w["separation"])),
             calibration=DriveCalibrationError(
-                float(cal.get("diameter_ratio", 1.0)), float(cal.get("baseline_ratio", 1.0))
+                float(cal.get("diameter_ratio", 1.0)),
+                float(cal.get("baseline_ratio", 1.0)),
             ),
             lidar=LidarConfig(
                 samples=int(li["samples"]),
@@ -56,9 +57,17 @@ class DescriptionConfig:
         try:
             from ament_index_python.packages import get_package_share_directory  # noqa: PLC0415
 
-            return Path(get_package_share_directory("mobile_bot_description")) / "config"
+            return (
+                Path(get_package_share_directory("mobile_bot_description")) / "config"
+            )
         except Exception:  # noqa: BLE001 - not sourced: fall back to the source tree
-            cand = Path(__file__).resolve().parents[3] / "mobile_bot_description" / "config"
+            cand = (
+                Path(__file__).resolve().parents[3]
+                / "mobile_bot_description"
+                / "config"
+            )
             if cand.is_dir():
                 return cand
-            raise FileNotFoundError("cannot find mobile_bot_description/config (source the W1 workspace)")
+            raise FileNotFoundError(
+                "cannot find mobile_bot_description/config (source the W1 workspace)"
+            )

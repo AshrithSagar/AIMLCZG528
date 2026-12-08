@@ -92,7 +92,9 @@ def test_tum_export_roundtrip(tmp_path, source: SyntheticSource) -> None:  # noq
     a, b = source.frame(3), tum.frame(3)
     assert (a.rgb == b.rgb).all()
     assert np.abs(a.depth - b.depth).max() < 2e-4  # uint16 / 5000 quantisation
-    np.testing.assert_allclose(tum.ground_truth(3).matrix(), source.ground_truth(3).matrix(), atol=1e-5)
+    np.testing.assert_allclose(
+        tum.ground_truth(3).matrix(), source.ground_truth(3).matrix(), atol=1e-5
+    )
 
 
 # ----- front-end --------------------------------------------------------------------
@@ -110,14 +112,18 @@ def test_unknown_or_unavailable_extractor() -> None:
     with pytest.raises(ValueError):
         FeatureExtractorFactory.create("harris")
     if not (TorchRuntime.available("torch") and TorchRuntime.available("lightglue")):
-        with pytest.raises(MissingDependency, match="pip install"):  # a clear message, not a crash
+        with pytest.raises(
+            MissingDependency, match="pip install"
+        ):  # a clear message, not a crash
             FeatureExtractorFactory.create("superpoint")
 
 
 def test_pnp_recovers_known_motion() -> None:
     cam = PinholeCamera.tum_freiburg1()
     rng = np.random.default_rng(2)
-    pts = np.column_stack((rng.uniform(-1, 1, 200), rng.uniform(-1, 1, 200), rng.uniform(2, 4, 200)))
+    pts = np.column_stack(
+        (rng.uniform(-1, 1, 200), rng.uniform(-1, 1, 200), rng.uniform(2, 4, 200))
+    )
     truth = SE3(SO3.exp(np.array([0.02, -0.05, 0.01])), np.array([0.1, 0.0, -0.05]))
     uv = cam.project(truth.apply(pts)) + rng.normal(0, 0.5, (200, 2))
     res = PnpSolver(cam).solve(pts, uv)
@@ -129,7 +135,9 @@ def test_pnp_recovers_known_motion() -> None:
 # ----- back-end ------------------------------------------------------------------------
 def test_pose_graph_closes_a_drifting_square() -> None:
     """Odometry with a heading bias drifts; one correct loop edge pulls the end back."""
-    step = SE3(SO3.exp(np.array([0, 0, math.pi / 8])), np.array([0.5, 0, 0]))  # 16 steps = a closed loop
+    step = SE3(
+        SO3.exp(np.array([0, 0, math.pi / 8])), np.array([0.5, 0, 0])
+    )  # 16 steps = a closed loop
     biased = SE3(SO3.exp(np.array([0, 0, math.pi / 8 + 0.02])), np.array([0.5, 0, 0]))
     dummy = Features(np.zeros((0, 2)), np.zeros((0, 32), np.uint8), True)
     kmap, pose = KeyframeMap(), SE3.identity()
@@ -137,7 +145,9 @@ def test_pose_graph_closes_a_drifting_square() -> None:
         kmap.add(Keyframe(i, float(i), pose, dummy, np.zeros((0, 3)), None))  # type: ignore[arg-type]
         pose = pose @ biased
     drift_before = kmap.keyframes[16].pose.translation_norm
-    kmap.edges.append(Edge(0, 16, SE3.identity(), loop=True))  # truth: kf 16 is back at the start
+    kmap.edges.append(
+        Edge(0, 16, SE3.identity(), loop=True)
+    )  # truth: kf 16 is back at the start
     PoseGraphOptimizer().optimize(kmap)
     assert drift_before > 0.3
     assert kmap.keyframes[16].pose.translation_norm < 0.05
@@ -145,7 +155,10 @@ def test_pose_graph_closes_a_drifting_square() -> None:
 
 
 def test_ate_is_zero_and_alignment_invariant() -> None:
-    poses = [SE3(SO3.exp(np.array([0, 0, 0.1 * i])), np.array([i * 0.1, np.sin(i * 0.1), 0])) for i in range(50)]
+    poses = [
+        SE3(SO3.exp(np.array([0, 0, 0.1 * i])), np.array([i * 0.1, np.sin(i * 0.1), 0]))
+        for i in range(50)
+    ]
     gt = Trajectory([float(i) for i in range(50)], poses)
     moved = SE3(SO3.exp(np.array([0.1, 0.2, 0.3])), np.array([3.0, -1.0, 2.0]))
     est = Trajectory([float(i) for i in range(50)], [moved @ p for p in poses])

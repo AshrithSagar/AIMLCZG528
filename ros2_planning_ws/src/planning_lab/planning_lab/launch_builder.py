@@ -14,10 +14,18 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from ament_index_python.packages import PackageNotFoundError, get_package_share_directory
+from ament_index_python.packages import (
+    PackageNotFoundError,
+    get_package_share_directory,
+)
 from launch import LaunchContext, LaunchDescription
 from launch.action import Action
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, LogInfo, OpaqueFunction
+from launch.actions import (
+    DeclareLaunchArgument,
+    IncludeLaunchDescription,
+    LogInfo,
+    OpaqueFunction,
+)
 from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
@@ -27,7 +35,9 @@ from launch_ros.actions import Node
 class GoalArg:
     """Parses the `goal` launch argument ("x,y" or "none") into a ROS double-array parameter."""
 
-    NONE: tuple[float, ...] = (0.0,)  # a 1-element list = "no goal" (ROS params cannot be empty typed arrays)
+    NONE: tuple[float, ...] = (
+        0.0,
+    )  # a 1-element list = "no goal" (ROS params cannot be empty typed arrays)
 
     @classmethod
     def parse(cls, text: str) -> list[float]:
@@ -50,13 +60,27 @@ class PlanningLaunchBuilder:
 
     def build(self) -> LaunchDescription:
         args = [
-            DeclareLaunchArgument("planner", default_value="dstar_lite", choices=list(self.PLANNERS)),
-            DeclareLaunchArgument("replan", default_value="true", choices=["true", "false"]),
-            DeclareLaunchArgument("people", default_value="true", description="spawn the walking people"),
-            DeclareLaunchArgument("people_speed", default_value="1.0", description="0 freezes them"),
-            DeclareLaunchArgument("goal", default_value="2.2,1.8", description='"x,y" in map, or "none"'),
-            DeclareLaunchArgument("localization", default_value="static", choices=["static", "mcl"]),
-            DeclareLaunchArgument("sim", default_value="kinematic", choices=["kinematic", "gazebo"]),
+            DeclareLaunchArgument(
+                "planner", default_value="dstar_lite", choices=list(self.PLANNERS)
+            ),
+            DeclareLaunchArgument(
+                "replan", default_value="true", choices=["true", "false"]
+            ),
+            DeclareLaunchArgument(
+                "people", default_value="true", description="spawn the walking people"
+            ),
+            DeclareLaunchArgument(
+                "people_speed", default_value="1.0", description="0 freezes them"
+            ),
+            DeclareLaunchArgument(
+                "goal", default_value="2.2,1.8", description='"x,y" in map, or "none"'
+            ),
+            DeclareLaunchArgument(
+                "localization", default_value="static", choices=["static", "mcl"]
+            ),
+            DeclareLaunchArgument(
+                "sim", default_value="kinematic", choices=["kinematic", "gazebo"]
+            ),
             DeclareLaunchArgument("rviz", default_value="true"),
         ]
         return LaunchDescription(args + [OpaqueFunction(function=self._setup)])
@@ -72,34 +96,77 @@ class PlanningLaunchBuilder:
         mcl = self._arg(ctx, "localization") == "mcl"
         actions: list[Action] = [
             IncludeLaunchDescription(
-                PythonLaunchDescriptionSource(str(self.w1_share / "launch" / "sim.launch.py")),
-                launch_arguments={"sim": self._arg(ctx, "sim"), "rviz": "false",
-                                  "map_odom_tf": "false" if mcl else "true"}.items()),
-            Node(package="rviz2", executable="rviz2", output="log", parameters=[common],
-                 arguments=["-d", str(self.share / "rviz" / "planning.rviz")],
-                 condition=IfCondition(LaunchConfiguration("rviz"))),
-            self._node("planner_node", common | {"planner": planner, "goal": goal,
-                                                 "replan": self._arg(ctx, "replan") == "true"}),
+                PythonLaunchDescriptionSource(
+                    str(self.w1_share / "launch" / "sim.launch.py")
+                ),
+                launch_arguments={
+                    "sim": self._arg(ctx, "sim"),
+                    "rviz": "false",
+                    "map_odom_tf": "false" if mcl else "true",
+                }.items(),
+            ),
+            Node(
+                package="rviz2",
+                executable="rviz2",
+                output="log",
+                parameters=[common],
+                arguments=["-d", str(self.share / "rviz" / "planning.rviz")],
+                condition=IfCondition(LaunchConfiguration("rviz")),
+            ),
+            self._node(
+                "planner_node",
+                common
+                | {
+                    "planner": planner,
+                    "goal": goal,
+                    "replan": self._arg(ctx, "replan") == "true",
+                },
+            ),
             self._node("path_follower_node", common),
-            self._node("navigation_evaluator_node", common | {
-                "label": f"{planner}{'' if self._arg(ctx, 'replan') == 'true' else '_no_replan'}", "goal": goal}),
+            self._node(
+                "navigation_evaluator_node",
+                common
+                | {
+                    "label": f"{planner}{'' if self._arg(ctx, 'replan') == 'true' else '_no_replan'}",
+                    "goal": goal,
+                },
+            ),
         ]
         if self._arg(ctx, "people") == "true":
-            actions.append(self._node("dynamic_obstacles_node",
-                                      common | {"speed_scale": float(self._arg(ctx, "people_speed"))}))
+            actions.append(
+                self._node(
+                    "dynamic_obstacles_node",
+                    common | {"speed_scale": float(self._arg(ctx, "people_speed"))},
+                )
+            )
         if mcl:
             actions += self._localization(common)
         return actions
 
     def _node(self, executable: str, params: dict) -> Node:
-        return Node(package=self.PKG, executable=executable, output="screen", parameters=[params])
+        return Node(
+            package=self.PKG,
+            executable=executable,
+            output="screen",
+            parameters=[params],
+        )
 
     def _localization(self, common: dict) -> list[Action]:
         """W2's MCL localizer owns map->odom (needs the W2 workspace in the underlay chain)."""
         try:
             get_package_share_directory(self.W2_PKG)
         except PackageNotFoundError:
-            return [LogInfo(msg="localization:=mcl needs the W2 workspace (localization_lab) sourced; "
-                                "map->odom is missing, so the planner will wait for TF.")]
-        return [Node(package=self.W2_PKG, executable="localizer_node", output="screen",
-                     parameters=[common | {"method": "mcl", "init": "origin"}])]
+            return [
+                LogInfo(
+                    msg="localization:=mcl needs the W2 workspace (localization_lab) sourced; "
+                    "map->odom is missing, so the planner will wait for TF."
+                )
+            ]
+        return [
+            Node(
+                package=self.W2_PKG,
+                executable="localizer_node",
+                output="screen",
+                parameters=[common | {"method": "mcl", "init": "origin"}],
+            )
+        ]

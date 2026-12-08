@@ -32,8 +32,12 @@ class LocalizationEvaluatorNode(LabNode):
         self.kidnap_t: float | None = None
         self.evaluator = LocalizationEvaluator()
         self.create_subscription(Odometry, "/ground_truth/odom", self._on_truth, 50)
-        self.create_subscription(PoseWithCovarianceStamped, self.param("estimate_topic", "/localization/pose"),
-                                 self._on_estimate, 10)
+        self.create_subscription(
+            PoseWithCovarianceStamped,
+            self.param("estimate_topic", "/localization/pose"),
+            self._on_estimate,
+            10,
+        )
         self.create_subscription(PoseStamped, "/sim/teleport", self._on_teleport, 10)
         self.create_service(Trigger, "~/report", self._on_report)
         self.create_timer(self.param("report_period", 5.0), self._report)
@@ -43,7 +47,9 @@ class LocalizationEvaluatorNode(LabNode):
 
     def _on_teleport(self, _msg: PoseStamped) -> None:
         self.kidnap_t = self.get_clock().now().nanoseconds * 1e-9
-        self.get_logger().warn(f"[{self.label}] kidnapping registered at t={self.kidnap_t:.1f}")
+        self.get_logger().warn(
+            f"[{self.label}] kidnapping registered at t={self.kidnap_t:.1f}"
+        )
 
     def _on_estimate(self, msg: PoseWithCovarianceStamped) -> None:
         t = RosConv.stamp_to_sec(msg.header.stamp)
@@ -55,16 +61,25 @@ class LocalizationEvaluatorNode(LabNode):
 
     def _summary(self) -> dict[str, float]:
         rep = self.evaluator.report(self.log, self.t0 or 0.0, self.kidnap_t)
-        return {"error_now_m": self.log.pos_err[-1], "heading_error_now_deg": self.log.head_err_deg[-1]} | {
-            k: v for k, v in rep.as_dict().items() if not k.startswith("update_ms")}
+        return {
+            "error_now_m": self.log.pos_err[-1],
+            "heading_error_now_deg": self.log.head_err_deg[-1],
+        } | {k: v for k, v in rep.as_dict().items() if not k.startswith("update_ms")}
 
     def _report(self) -> None:
         if self.log.stamps:
-            self.diagnostics.publish(self._summary(), message=f"{self.label} vs ground truth")
+            self.diagnostics.publish(
+                self._summary(), message=f"{self.label} vs ground truth"
+            )
 
-    def _on_report(self, _req: Trigger.Request, resp: Trigger.Response) -> Trigger.Response:
+    def _on_report(
+        self, _req: Trigger.Request, resp: Trigger.Response
+    ) -> Trigger.Response:
         if not self.log.stamps:
             resp.success, resp.message = False, "no estimates yet"
         else:
-            resp.success, resp.message = True, ", ".join(f"{k}={v:.3g}" for k, v in self._summary().items())
+            resp.success, resp.message = (
+                True,
+                ", ".join(f"{k}={v:.3g}" for k, v in self._summary().items()),
+            )
         return resp

@@ -19,7 +19,9 @@ from warehouse_lab.launch_tools import WarehouseLaunch
 
 def generate_launch_description() -> LaunchDescription:
     args = [
-        DeclareLaunchArgument("motion_model", default_value="velocity", choices=["velocity", "odometry"]),
+        DeclareLaunchArgument(
+            "motion_model", default_value="velocity", choices=["velocity", "odometry"]
+        ),
         DeclareLaunchArgument("noise_scale", default_value="1.0"),
         DeclareLaunchArgument("patrol", default_value="false"),
     ]

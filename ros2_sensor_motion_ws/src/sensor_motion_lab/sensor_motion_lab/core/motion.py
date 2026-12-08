@@ -56,7 +56,9 @@ class DriveCalibrationError:
 class DifferentialDrive:
     """Twist <-> wheel-speed conversions for a nominal or miscalibrated drive."""
 
-    def __init__(self, nominal: DriveGeometry, error: DriveCalibrationError | None = None) -> None:
+    def __init__(
+        self, nominal: DriveGeometry, error: DriveCalibrationError | None = None
+    ) -> None:
         self.nominal = nominal
         self.error = error or DriveCalibrationError()
         self.r_left, self.r_right, self.separation = self.error.actual_geometry(nominal)
@@ -142,7 +144,9 @@ ControlT = TypeVar("ControlT", VelocityControl, OdometryControl)
 class MotionModel(ABC, Generic[ControlT]):
     """Samples x_t ~ p(x_t | u_t, x_{t-1}) for an (N, 3) particle array."""
 
-    def __init__(self, noise: MotionNoise, rng: np.random.Generator | None = None) -> None:
+    def __init__(
+        self, noise: MotionNoise, rng: np.random.Generator | None = None
+    ) -> None:
         self.noise = noise
         self.rng = rng or np.random.default_rng()
 
@@ -168,8 +172,12 @@ class VelocityMotionModel(MotionModel[VelocityControl]):
         safe_w = np.where(straight, 1.0, w_hat)
         r = v_hat / safe_w
         th1 = th + w_hat * dt
-        x_new = np.where(straight, x + v_hat * dt * np.cos(th), x - r * np.sin(th) + r * np.sin(th1))
-        y_new = np.where(straight, y + v_hat * dt * np.sin(th), y + r * np.cos(th) - r * np.cos(th1))
+        x_new = np.where(
+            straight, x + v_hat * dt * np.cos(th), x - r * np.sin(th) + r * np.sin(th1)
+        )
+        y_new = np.where(
+            straight, y + v_hat * dt * np.sin(th), y + r * np.cos(th) - r * np.cos(th1)
+        )
         th_new = Angle.wrap_array(th1 + g_hat * dt)
         return np.column_stack((x_new, y_new, th_new))
 
@@ -184,7 +192,9 @@ class OdometryMotionModel(MotionModel[OdometryControl]):
         p0, p1 = control.previous, control.current
         dx, dy = p1.x - p0.x, p1.y - p0.y
         trans = math.hypot(dx, dy)
-        rot1 = 0.0 if trans < self.MIN_TRANS else Angle.wrap(math.atan2(dy, dx) - p0.theta)
+        rot1 = (
+            0.0 if trans < self.MIN_TRANS else Angle.wrap(math.atan2(dy, dx) - p0.theta)
+        )
         rot2 = Angle.wrap(p1.theta - p0.theta - rot1)
 
         # Treat driving backwards like driving forwards for noise purposes (as AMCL does).
@@ -192,7 +202,9 @@ class OdometryMotionModel(MotionModel[OdometryControl]):
         r2n = min(abs(rot2), abs(Angle.wrap(rot2 - math.pi)))
 
         rot1_hat = rot1 - self._gauss(a.alpha1 * r1n**2 + a.alpha2 * trans**2, n)
-        trans_hat = trans - self._gauss(a.alpha3 * trans**2 + a.alpha4 * (r1n**2 + r2n**2), n)
+        trans_hat = trans - self._gauss(
+            a.alpha3 * trans**2 + a.alpha4 * (r1n**2 + r2n**2), n
+        )
         rot2_hat = rot2 - self._gauss(a.alpha1 * r2n**2 + a.alpha2 * trans**2, n)
 
         th = particles[:, 2]

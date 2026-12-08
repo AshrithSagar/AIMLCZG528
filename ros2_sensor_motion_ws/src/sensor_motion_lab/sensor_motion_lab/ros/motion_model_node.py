@@ -40,8 +40,12 @@ class MotionModelNode(LabNode):
         self.n = self.param("num_particles", 500)
         self.update_min_d = self.param("update_min_d", 0.05)
         self.update_min_a = self.param("update_min_a", 0.05)
-        noise = MotionNoise(*(self.param(f"alpha{i}", d) for i, d in
-                              ((1, 0.2), (2, 0.2), (3, 0.2), (4, 0.2), (5, 0.0), (6, 0.0))))
+        noise = MotionNoise(
+            *(
+                self.param(f"alpha{i}", d)
+                for i, d in ((1, 0.2), (2, 0.2), (3, 0.2), (4, 0.2), (5, 0.0), (6, 0.0))
+            )
+        )
         rng = np.random.default_rng(self.param("seed", 0))
         self.odom_model = OdometryMotionModel(noise, rng)
         self.vel_model = VelocityMotionModel(noise, rng)
@@ -57,7 +61,9 @@ class MotionModelNode(LabNode):
         self.create_subscription(Odometry, "/odom", self._on_odom, 10)
         self.create_subscription(Odometry, "/ground_truth/odom", self._on_truth, 10)
         self.create_subscription(Twist, "/cmd_vel", self._on_cmd, 10)
-        self.particles_pub = self.create_publisher(PoseArray, "/motion_model/particles", 10)
+        self.particles_pub = self.create_publisher(
+            PoseArray, "/motion_model/particles", 10
+        )
         self.path_pub = self.create_publisher(Path, "/motion_model/mean_path", 10)
         self.create_service(Trigger, "~/reset", self._on_reset)
 
@@ -66,7 +72,9 @@ class MotionModelNode(LabNode):
             self.create_timer(self.vel_dt, self._velocity_step)
         self.create_timer(1.0 / self.param("publish_rate_hz", 5.0), self._publish)
         self.create_timer(self.param("report_period", 5.0), self._report)
-        self.get_logger().info(f"Motion model '{self.model_kind}' with {noise}, N={self.n}")
+        self.get_logger().info(
+            f"Motion model '{self.model_kind}' with {noise}, N={self.n}"
+        )
 
     # ----- inputs ------------------------------------------------------ #
     def _on_truth(self, msg: Odometry) -> None:
@@ -89,7 +97,9 @@ class MotionModelNode(LabNode):
         turned = abs(Angle.wrap(self.odom_now.theta - self.last_odom.theta))
         if moved < self.update_min_d and turned < self.update_min_a:
             return  # same gating as AMCL's update_min_d / update_min_a
-        self.particles = self.odom_model.sample(self.particles, OdometryControl(self.last_odom, self.odom_now))
+        self.particles = self.odom_model.sample(
+            self.particles, OdometryControl(self.last_odom, self.odom_now)
+        )
         self.last_odom = self.odom_now
         self._after_update()
 
@@ -97,7 +107,9 @@ class MotionModelNode(LabNode):
         v, w = self.cmd.linear.x, self.cmd.angular.z
         if abs(v) < 1e-4 and abs(w) < 1e-4:
             return
-        self.particles = self.vel_model.sample(self.particles, VelocityControl(v, w, self.vel_dt))
+        self.particles = self.vel_model.sample(
+            self.particles, VelocityControl(v, w, self.vel_dt)
+        )
         self._after_update()
 
     # ----- bookkeeping ------------------------------------------------- #
@@ -112,7 +124,9 @@ class MotionModelNode(LabNode):
         self.tracker = ConsistencyTracker()
         self.mean_path.clear()
 
-    def _on_reset(self, _req: Trigger.Request, resp: Trigger.Response) -> Trigger.Response:
+    def _on_reset(
+        self, _req: Trigger.Request, resp: Trigger.Response
+    ) -> Trigger.Response:
         if self.truth is None:
             resp.success, resp.message = False, "no ground truth yet"
         else:

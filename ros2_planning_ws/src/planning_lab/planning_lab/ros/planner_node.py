@@ -42,8 +42,12 @@ class PlannerFactory:
         if kind == "dstar_lite":
             return DStarLitePlanner(grid)
         if kind in ("ga", "ga_seeded"):
-            return GeneticPlanner(grid, GaConfig(seed_fraction=0.25 if kind == "ga_seeded" else 0.0))
-        raise ValueError(f"unknown planner '{kind}' (astar | dstar_lite | ga | ga_seeded)")
+            return GeneticPlanner(
+                grid, GaConfig(seed_fraction=0.25 if kind == "ga_seeded" else 0.0)
+            )
+        raise ValueError(
+            f"unknown planner '{kind}' (astar | dstar_lite | ga | ga_seeded)"
+        )
 
 
 class PlannerNode(LabNode):
@@ -73,19 +77,25 @@ class PlannerNode(LabNode):
         self.create_subscription(PoseArray, "/obstacles", self._on_obstacles, 10)
         self.plan_pub = self.create_publisher(Path, "/plan", QoS.latched())
         self.costmap_pub = self.create_publisher(OccupancyGrid, "/planner/costmap", 10)
-        self.population_pub = self.create_publisher(MarkerArray, "/planner/population", 10)
+        self.population_pub = self.create_publisher(
+            MarkerArray, "/planner/population", 10
+        )
         self.create_timer(1.0 / self.param("rate_hz", 10.0), self._tick)
         self.create_timer(self.param("costmap_period", 1.0), self._publish_costmap)
         goal = self.param("goal", [0.0])  # optional [x, y] for unattended demos
         if len(goal) == 2:
             self.goal = (float(goal[0]), float(goal[1]))
-        self.get_logger().info(f"Planner '{self.kind}' (replan={self.replan_enabled}); waiting for /map and a goal")
+        self.get_logger().info(
+            f"Planner '{self.kind}' (replan={self.replan_enabled}); waiting for /map and a goal"
+        )
 
     # ----- inputs ------------------------------------------------------------- #
     def _on_map(self, msg: OccupancyGrid) -> None:
         self.grid = PlanningConv.planning_grid(msg)
         self.planner = PlannerFactory.create(self.kind, self.grid)
-        self.get_logger().info(f"Map received ({msg.info.width}x{msg.info.height}); planning grid {self.grid.cols}x{self.grid.rows}")
+        self.get_logger().info(
+            f"Map received ({msg.info.width}x{msg.info.height}); planning grid {self.grid.cols}x{self.grid.rows}"
+        )
 
     def _on_goal(self, msg: PoseStamped) -> None:
         self.goal = (msg.pose.position.x, msg.pose.position.y)
@@ -105,7 +115,9 @@ class PlannerNode(LabNode):
 
     def _robot_xy(self) -> tuple[float, float] | None:
         try:
-            tf = self.tf_buffer.lookup_transform(self.MAP_FRAME, self.base_frame, Time())
+            tf = self.tf_buffer.lookup_transform(
+                self.MAP_FRAME, self.base_frame, Time()
+            )
         except TransformException:
             return None
         return tf.transform.translation.x, tf.transform.translation.y
@@ -118,7 +130,9 @@ class PlannerNode(LabNode):
         if robot is None:
             return
         if math.dist(robot, self.goal) < self.goal_tolerance:
-            self.get_logger().info(f"Goal {self.goal} reached after {self.replans} replans")
+            self.get_logger().info(
+                f"Goal {self.goal} reached after {self.replans} replans"
+            )
             self.goal = None
             return
         now = self._now()
@@ -132,8 +146,14 @@ class PlannerNode(LabNode):
             self._plan(robot, fresh=False)
 
     def _plan(self, robot: tuple[float, float], fresh: bool) -> None:
-        assert self.planner is not None and self.goal is not None and self.grid is not None
-        res = self.planner.plan(robot, self.goal) if fresh else self.planner.replan(robot, self.goal, self.pending)
+        assert (
+            self.planner is not None and self.goal is not None and self.grid is not None
+        )
+        res = (
+            self.planner.plan(robot, self.goal)
+            if fresh
+            else self.planner.replan(robot, self.goal, self.pending)
+        )
         self.pending = set()
         self.last_replan = self._now()
         self.replans += 0 if fresh else 1
@@ -156,18 +176,34 @@ class PlannerNode(LabNode):
             self.population_pub.publish(self._population_markers(robot, stamp))
         q = PathQuality.of(res.path, self.grid)
         self.diagnostics.publish(
-            {"planner": self.kind, "event": "plan" if fresh else "replan", "ms": res.ms, "work": res.expanded,
-             "length_m": q.length, "min_clearance_m": q.min_clearance, "turning_deg": q.turning_deg,
-             "replans": self.replans},
-            message="work = nodes expanded (A*/D* Lite) or fitness evaluations (GA)")
+            {
+                "planner": self.kind,
+                "event": "plan" if fresh else "replan",
+                "ms": res.ms,
+                "work": res.expanded,
+                "length_m": q.length,
+                "min_clearance_m": q.min_clearance,
+                "turning_deg": q.turning_deg,
+                "replans": self.replans,
+            },
+            message="work = nodes expanded (A*/D* Lite) or fitness evaluations (GA)",
+        )
 
     # ----- visualisation ------------------------------------------------------------- #
     def _publish_costmap(self) -> None:
         if self.grid is None:
             return
         g = self.grid
-        values = np.where(g.lethal, 100, np.round((g.cost - 1.0) / max(g.cfg.soft_weight - 1.0, 1e-9) * 60))
-        self.costmap_pub.publish(RosConv.occupancy_grid(values, g.res, (g.x0, g.y0), self.MAP_FRAME, self.now_msg()))
+        values = np.where(
+            g.lethal,
+            100,
+            np.round((g.cost - 1.0) / max(g.cfg.soft_weight - 1.0, 1e-9) * 60),
+        )
+        self.costmap_pub.publish(
+            RosConv.occupancy_grid(
+                values, g.res, (g.x0, g.y0), self.MAP_FRAME, self.now_msg()
+            )
+        )
 
     def _population_markers(self, robot: tuple[float, float], stamp) -> MarkerArray:  # noqa: ANN001 - builtin Time
         """The GA's current population as faint orange polylines (robot -> waypoints -> goal)."""
@@ -181,5 +217,8 @@ class PlannerNode(LabNode):
         for chromosome in self.planner.population:
             pts = [robot, *map(tuple, chromosome), self.goal]
             for a, b in zip(pts[:-1], pts[1:]):
-                m.points += [Point(x=float(a[0]), y=float(a[1]), z=0.02), Point(x=float(b[0]), y=float(b[1]), z=0.02)]
+                m.points += [
+                    Point(x=float(a[0]), y=float(a[1]), z=0.02),
+                    Point(x=float(b[0]), y=float(b[1]), z=0.02),
+                ]
         return MarkerArray(markers=[m])

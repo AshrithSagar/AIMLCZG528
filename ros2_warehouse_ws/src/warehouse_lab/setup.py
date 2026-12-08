@@ -31,6 +31,9 @@ setup(
     tests_require=["pytest"],
     entry_points={
         # `ros2 run warehouse_lab <name>` runs <Class>.main()
-        "console_scripts": [f"{name} = {package_name}.nodes.{target}.main" for name, target in nodes.items()],
+        "console_scripts": [
+            f"{name} = {package_name}.nodes.{target}.main"
+            for name, target in nodes.items()
+        ],
     },
 )

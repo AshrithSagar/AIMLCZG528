@@ -17,7 +17,14 @@ from geometry_msgs.msg import Twist
 from nav_msgs.msg import Odometry
 from rclpy.node import Node
 
-from ..models import MotionModel, OdometryMotionModel, OdometryReading, Pose2D, VelocityCommand, VelocityMotionModel
+from ..models import (
+    MotionModel,
+    OdometryMotionModel,
+    OdometryReading,
+    Pose2D,
+    VelocityCommand,
+    VelocityMotionModel,
+)
 from .ros_tools import Convert
 
 OnControl = Callable[[MotionModel, VelocityCommand | OdometryReading], None]
@@ -30,7 +37,9 @@ class MotionInput(ABC):
         self.node, self.model, self.on_control = node, model, on_control
 
     @classmethod
-    def create(cls, node: Node, kind: str, on_control: OnControl, noise_scale: float = 1.0) -> MotionInput:
+    def create(
+        cls, node: Node, kind: str, on_control: OnControl, noise_scale: float = 1.0
+    ) -> MotionInput:
         if kind == "velocity":
             a = tuple(noise_scale * x for x in (0.1, 0.01, 0.01, 0.1, 0.01, 0.01))
             return VelocityInput(node, VelocityMotionModel(a), on_control)  # type: ignore[arg-type]
@@ -49,7 +58,9 @@ class VelocityInput(MotionInput):
 
     PERIOD, TIMEOUT = 0.1, 0.5
 
-    def __init__(self, node: Node, model: VelocityMotionModel, on_control: OnControl) -> None:
+    def __init__(
+        self, node: Node, model: VelocityMotionModel, on_control: OnControl
+    ) -> None:
         super().__init__(node, model, on_control)
         self.cmd, self.stamp = Twist(), 0.0
         node.create_subscription(Twist, self.topic, self._on_cmd, 10)
@@ -64,7 +75,10 @@ class VelocityInput(MotionInput):
 
     def _tick(self) -> None:
         if time.monotonic() - self.stamp < self.TIMEOUT:
-            self.on_control(self.model, VelocityCommand(self.cmd.linear.x, self.cmd.angular.z, self.PERIOD))
+            self.on_control(
+                self.model,
+                VelocityCommand(self.cmd.linear.x, self.cmd.angular.z, self.PERIOD),
+            )
 
 
 class OdometryInput(MotionInput):
@@ -72,7 +86,9 @@ class OdometryInput(MotionInput):
 
     MIN_MOTION = 1e-4  # ignore messages where the robot didn't move
 
-    def __init__(self, node: Node, model: OdometryMotionModel, on_control: OnControl) -> None:
+    def __init__(
+        self, node: Node, model: OdometryMotionModel, on_control: OnControl
+    ) -> None:
         super().__init__(node, model, on_control)
         self.previous: Pose2D | None = None
         node.create_subscription(Odometry, self.topic, self._on_odom, 10)

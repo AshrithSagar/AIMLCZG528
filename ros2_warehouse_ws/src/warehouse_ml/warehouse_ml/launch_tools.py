@@ -53,10 +53,14 @@ class SlipSimulation:
         rviz_config: Path | None = None,
     ) -> LaunchDescription:
         """The simulator, robot and RViz, plus `nodes(context, sim_time) -> [Node]` once the arguments are known."""
-        ld = WarehouseLaunch(cls.params(), rviz_config).build([], [*cls.ARGS, *extra_args])
+        ld = WarehouseLaunch(cls.params(), rviz_config).build(
+            [], [*cls.ARGS, *extra_args]
+        )
         ld.add_action(
             OpaqueFunction(
-                function=lambda context: nodes(context, LaunchConfiguration("sim").perform(context) == "gazebo")
+                function=lambda context: nodes(
+                    context, LaunchConfiguration("sim").perform(context) == "gazebo"
+                )
             )
         )
         return ld
@@ -66,7 +70,13 @@ class W2Nodes:
     """The nodes of W2, each optionally in a namespace (its topics then become /<namespace>/localizer/...)."""
 
     @staticmethod
-    def localizer(sim_time: bool, grid_size: int, ml: bool, namespace: str | None = None, **extra: Any) -> Node:
+    def localizer(
+        sim_time: bool,
+        grid_size: int,
+        ml: bool,
+        namespace: str | None = None,
+        **extra: Any,
+    ) -> Node:
         params = {
             "candidates": "grid",
             "grid_size": grid_size,
@@ -82,7 +92,9 @@ class W2Nodes:
         )
 
     @staticmethod
-    def recommender(sim_time: bool, model_path: str = "", namespace: str | None = None) -> Node:
+    def recommender(
+        sim_time: bool, model_path: str = "", namespace: str | None = None
+    ) -> Node:
         """`model_path` empty: the node's default model file."""
         params: dict[str, Any] = {"use_sim_time": sim_time}
         if model_path:

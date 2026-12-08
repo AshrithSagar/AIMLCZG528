@@ -37,7 +37,9 @@ class RandomCandidates(CandidateGenerator):
 
     def generate(self, center: Pose2D, rng: np.random.Generator) -> list[Pose2D]:
         others = [
-            center.offset(*rng.normal(0.0, self.sigma_xy, 2), rng.normal(0.0, self.sigma_theta))
+            center.offset(
+                *rng.normal(0.0, self.sigma_xy, 2), rng.normal(0.0, self.sigma_theta)
+            )
             for _ in range(self.count - 1)
         ]
         return [center, *others]
@@ -83,11 +85,16 @@ class BestPoseLocalizer:
         self.sensor_model = sensor_model
 
     def evaluate(self, scan: Scan, candidates: list[Pose2D]) -> list[Hypothesis]:
-        log_l = np.array([self.sensor_model.log_likelihood(scan, pose) for pose in candidates])
+        log_l = np.array(
+            [self.sensor_model.log_likelihood(scan, pose) for pose in candidates]
+        )
         # p_i = L_i / sum_j L_j, computed in log space so tiny likelihoods don't become 0
         weights = np.exp(log_l - log_l.max())
         probs = weights / weights.sum()
-        return [Hypothesis(pose, float(ll), float(p)) for pose, ll, p in zip(candidates, log_l, probs, strict=True)]
+        return [
+            Hypothesis(pose, float(ll), float(p))
+            for pose, ll, p in zip(candidates, log_l, probs, strict=True)
+        ]
 
     @staticmethod
     def best(hypotheses: list[Hypothesis]) -> Hypothesis:

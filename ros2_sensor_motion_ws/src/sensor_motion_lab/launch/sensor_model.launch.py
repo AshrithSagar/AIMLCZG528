@@ -16,9 +16,22 @@ from sensor_motion_lab.launch_builder import FromArg, LabLaunchBuilder, NodeSpec
 
 def generate_launch_description() -> LaunchDescription:
     return LabLaunchBuilder().build(
-        extra=[NodeSpec("sensor_model_node", {"model": FromArg("model"), "max_beams": FromArg("max_beams", int)})],
+        extra=[
+            NodeSpec(
+                "sensor_model_node",
+                {"model": FromArg("model"), "max_beams": FromArg("max_beams", int)},
+            )
+        ],
         extra_args=[
-            DeclareLaunchArgument("model", default_value="likelihood_field", choices=["beam", "likelihood_field", "correlation", "feature"]),
-            DeclareLaunchArgument("max_beams", default_value="60", description="beams used per evaluation (Nav2 default 60)"),
+            DeclareLaunchArgument(
+                "model",
+                default_value="likelihood_field",
+                choices=["beam", "likelihood_field", "correlation", "feature"],
+            ),
+            DeclareLaunchArgument(
+                "max_beams",
+                default_value="60",
+                description="beams used per evaluation (Nav2 default 60)",
+            ),
         ],
     )

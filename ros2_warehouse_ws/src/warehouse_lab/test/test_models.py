@@ -22,7 +22,12 @@ from warehouse_lab.models import (
     WarehouseMap,
 )
 
-MAP_YAML = Path(__file__).resolve().parents[2] / "warehouse_description" / "config" / "warehouse.yaml"
+MAP_YAML = (
+    Path(__file__).resolve().parents[2]
+    / "warehouse_description"
+    / "config"
+    / "warehouse.yaml"
+)
 
 
 @pytest.fixture
@@ -37,29 +42,41 @@ def test_ray_cast_hits_the_east_wall(world):
 
 
 def test_ray_cast_hits_a_shelf_and_respects_max_range(world):
-    z = world.ray_cast(Pose2D(5.0, 1.2, math.pi / 2), np.array([0.0]), 20.0)  # looking north at shelf_1
+    z = world.ray_cast(
+        Pose2D(5.0, 1.2, math.pi / 2), np.array([0.0]), 20.0
+    )  # looking north at shelf_1
     assert z[0] == pytest.approx(2.1 - 1.2)
-    assert world.ray_cast(Pose2D(1.5, 1.2, 0.0), np.array([0.0]), 3.0)[0] == pytest.approx(3.0)
+    assert world.ray_cast(Pose2D(1.5, 1.2, 0.0), np.array([0.0]), 3.0)[
+        0
+    ] == pytest.approx(3.0)
 
 
 def test_beam_model_prefers_the_true_pose(world):
     true_pose = Pose2D(1.5, 1.2, 0.3)
-    scan = SimulatedLidar(world, LidarConfig(num_beams=9, fov_deg=180, noise_std=0.02)).measure(
-        true_pose, np.random.default_rng(0)
-    )
+    scan = SimulatedLidar(
+        world, LidarConfig(num_beams=9, fov_deg=180, noise_std=0.02)
+    ).measure(true_pose, np.random.default_rng(0))
     model = BeamModel(world)
-    assert model.log_likelihood(scan, true_pose) > model.log_likelihood(scan, true_pose.offset(0.3, 0.0, 0.0))
-    assert model.log_likelihood(scan, true_pose) > model.log_likelihood(scan, true_pose.offset(0.0, 0.0, 0.2))
+    assert model.log_likelihood(scan, true_pose) > model.log_likelihood(
+        scan, true_pose.offset(0.3, 0.0, 0.0)
+    )
+    assert model.log_likelihood(scan, true_pose) > model.log_likelihood(
+        scan, true_pose.offset(0.0, 0.0, 0.2)
+    )
 
 
 def test_velocity_model_drives_a_quarter_circle():
-    end = VelocityMotionModel().predict(Pose2D(0, 0, 0), VelocityCommand(v=1.0, w=1.0, dt=math.pi / 2))
+    end = VelocityMotionModel().predict(
+        Pose2D(0, 0, 0), VelocityCommand(v=1.0, w=1.0, dt=math.pi / 2)
+    )
     assert (end.x, end.y, end.theta) == pytest.approx((1.0, 1.0, math.pi / 2))
 
 
 def test_odometry_model_repeats_the_odometry_motion_from_another_start():
     u = OdometryReading(Pose2D(0, 0, 0), Pose2D(1, 1, math.pi / 2))
-    end = OdometryMotionModel().predict(Pose2D(5, 5, math.pi / 2), u)  # same motion, rotated by 90 deg
+    end = OdometryMotionModel().predict(
+        Pose2D(5, 5, math.pi / 2), u
+    )  # same motion, rotated by 90 deg
     assert (end.x, end.y, end.theta) == pytest.approx((4.0, 6.0, math.pi))
 
 
@@ -75,22 +92,35 @@ def test_noisy_samples_spread_around_the_prediction():
 
 def test_localizer_picks_the_true_pose_among_candidates(world):
     true_pose = Pose2D(3.0, 1.2, 0.0)
-    scan = SimulatedLidar(world, LidarConfig(num_beams=9, fov_deg=270, noise_std=0.02)).measure(
-        true_pose, np.random.default_rng(2)
-    )
-    candidates = [true_pose.offset(0.2, 0.1, 0.0), true_pose, true_pose.offset(-0.1, 0.0, 0.1)]
+    scan = SimulatedLidar(
+        world, LidarConfig(num_beams=9, fov_deg=270, noise_std=0.02)
+    ).measure(true_pose, np.random.default_rng(2))
+    candidates = [
+        true_pose.offset(0.2, 0.1, 0.0),
+        true_pose,
+        true_pose.offset(-0.1, 0.0, 0.1),
+    ]
     hyps = BestPoseLocalizer(BeamModel(world)).evaluate(scan, candidates)
     assert BestPoseLocalizer.best(hyps).pose == true_pose
     assert sum(h.probability for h in hyps) == pytest.approx(1.0)
 
 
 def test_random_candidates_keep_the_centre_first():
-    cands = RandomCandidates(count=3).generate(Pose2D(1, 2, 0), np.random.default_rng(0))
+    cands = RandomCandidates(count=3).generate(
+        Pose2D(1, 2, 0), np.random.default_rng(0)
+    )
     assert len(cands) == 3 and cands[0] == Pose2D(1, 2, 0)
 
 
 def test_route_follower_drives_one_lap_back_to_the_start():
-    pose, follower, model = Pose2D(1.5, 1.2, 0.0), RouteFollower(PatrolRoute.laps(1)), VelocityMotionModel()
+    pose, follower, model = (
+        Pose2D(1.5, 1.2, 0.0),
+        RouteFollower(PatrolRoute.laps(1)),
+        VelocityMotionModel(),
+    )
     while not follower.finished:
         pose = model.predict(pose, follower.command(0.05))
-    assert pose.distance_to(Pose2D(1.5, 1.2, 0.0)) < 0.15 and pose.heading_error_to(Pose2D(1.5, 1.2, 0.0)) < 0.1
+    assert (
+        pose.distance_to(Pose2D(1.5, 1.2, 0.0)) < 0.15
+        and pose.heading_error_to(Pose2D(1.5, 1.2, 0.0)) < 0.1
+    )

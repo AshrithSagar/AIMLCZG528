@@ -4,15 +4,29 @@ from pathlib import Path
 
 import numpy as np
 
-from warehouse_lab.models import BeamModel, GridCandidates, LidarConfig, Pose2D, SimulatedLidar, WarehouseMap
-from warehouse_ml.comparison import ClosedLoopDrive, DriveSettings, FixedGridSize, LearnedGridSize
+from warehouse_lab.models import (
+    BeamModel,
+    GridCandidates,
+    LidarConfig,
+    Pose2D,
+    SimulatedLidar,
+    WarehouseMap,
+)
+from warehouse_ml.comparison import (
+    ClosedLoopDrive,
+    DriveSettings,
+    FixedGridSize,
+    LearnedGridSize,
+)
 from warehouse_ml.dataset import GridDatasetFile, GridDatasetGenerator
 from warehouse_ml.features import GridFeatures
 from warehouse_ml.recommender import GridRecommender
 from warehouse_ml.trainer import GridModelTrainer
 
 SRC = Path(__file__).resolve().parents[2]
-WORLD = WarehouseMap.from_yaml(SRC / "warehouse_description" / "config" / "warehouse.yaml")
+WORLD = WarehouseMap.from_yaml(
+    SRC / "warehouse_description" / "config" / "warehouse.yaml"
+)
 
 
 def test_grid_candidates_size_and_centre_first():
@@ -22,9 +36,14 @@ def test_grid_candidates_size_and_centre_first():
 
 def test_fit_feature_is_worse_when_the_estimate_is_off():
     truth = Pose2D(1.5, 1.2, 0.0)
-    scan = SimulatedLidar(WORLD, LidarConfig(9, 270.0)).measure(truth, np.random.default_rng(0))
+    scan = SimulatedLidar(WORLD, LidarConfig(9, 270.0)).measure(
+        truth, np.random.default_rng(0)
+    )
     f = GridFeatures(BeamModel(WORLD))
-    assert f.compute(scan, truth, 0.0, 0.0)[-1] > f.compute(scan, truth.offset(0.3, 0.0, 0.0), 0.0, 0.0)[-1]
+    assert (
+        f.compute(scan, truth, 0.0, 0.0)[-1]
+        > f.compute(scan, truth.offset(0.3, 0.0, 0.0), 0.0, 0.0)[-1]
+    )
 
 
 def test_dataset_round_trip_and_training(tmp_path):
@@ -46,10 +65,20 @@ def test_shipped_dataset_trains_a_useful_model(tmp_path):
 
 def test_ml_grid_is_cheaper_than_7x7_and_better_than_3x3(tmp_path):
     trainer = GridModelTrainer()
-    trainer.train(*GridDatasetFile.load(SRC / "warehouse_ml" / "data" / "grid_dataset.csv"))
+    trainer.train(
+        *GridDatasetFile.load(SRC / "warehouse_ml" / "data" / "grid_dataset.csv")
+    )
     trainer.save(tmp_path / "m.joblib")
     drive = ClosedLoopDrive(WORLD, DriveSettings())
-    small, large = drive.run(FixedGridSize(3), seed=0), drive.run(FixedGridSize(7), seed=0)
-    ml = drive.run(LearnedGridSize(GridRecommender(tmp_path / "m.joblib"), GridFeatures(BeamModel(WORLD))), seed=0)
+    small, large = (
+        drive.run(FixedGridSize(3), seed=0),
+        drive.run(FixedGridSize(7), seed=0),
+    )
+    ml = drive.run(
+        LearnedGridSize(
+            GridRecommender(tmp_path / "m.joblib"), GridFeatures(BeamModel(WORLD))
+        ),
+        seed=0,
+    )
     assert ml.candidates < 0.5 * large.candidates
     assert np.mean(ml.errors) < np.mean(small.errors)

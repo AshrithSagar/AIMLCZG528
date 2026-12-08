@@ -57,7 +57,9 @@ class NavigationEvaluatorNode(LabNode):
 
     # ----- inputs ------------------------------------------------------------- #
     def _on_map(self, msg: OccupancyGrid) -> None:
-        self.grid = PlanningConv.planning_grid(msg)  # static map only: this grid never sees the people
+        self.grid = PlanningConv.planning_grid(
+            msg
+        )  # static map only: this grid never sees the people
 
     def _on_obstacles(self, msg: PoseArray) -> None:
         self.obstacles = PlanningConv.points(msg)
@@ -81,35 +83,58 @@ class NavigationEvaluatorNode(LabNode):
         return self.get_clock().now().nanoseconds * 1e-9
 
     def _start(self, goal: tuple[float, float]) -> None:
-        if self.monitor is not None and not self.monitor.finished and self.monitor.t0 is not None:
+        if (
+            self.monitor is not None
+            and not self.monitor.finished
+            and self.monitor.t0 is not None
+        ):
             self._close()  # a new goal aborts the running episode
         self.monitor = EpisodeMonitor(goal, self.cfg)
         self.reference_m = self._reference(goal)
-        self.get_logger().info(f"[{self.label}] episode {len(self.episodes) + 1}: goal {goal}, "
-                               f"reference (A*+shortcut, static map) {self.reference_m:.2f} m")
+        self.get_logger().info(
+            f"[{self.label}] episode {len(self.episodes) + 1}: goal {goal}, "
+            f"reference (A*+shortcut, static map) {self.reference_m:.2f} m"
+        )
 
     def _reference(self, goal: tuple[float, float]) -> float:
         if self.grid is None or self.xy is None:
             return math.nan
         astar = AStarPlanner(self.grid)
         res = astar.plan(self.xy, goal)
-        return PathQuality.of(astar.shortcut(res.path), astar.grid).length if res.success else math.nan
+        return (
+            PathQuality.of(astar.shortcut(res.path), astar.grid).length
+            if res.success
+            else math.nan
+        )
 
     def _row(self) -> dict[str, float]:
         assert self.monitor is not None
         rep = self.monitor.report().as_dict()
-        return rep | {"reference_m": self.reference_m, "length_ratio": rep["travelled_m"] / self.reference_m
-                      if self.reference_m > 0 else math.nan}
+        return rep | {
+            "reference_m": self.reference_m,
+            "length_ratio": rep["travelled_m"] / self.reference_m
+            if self.reference_m > 0
+            else math.nan,
+        }
 
     def _close(self) -> None:
         row = self._row()
         self.episodes.append(row)
-        self.diagnostics.publish(row | {"episodes": len(self.episodes)}, message=f"[{self.label}] episode finished")
+        self.diagnostics.publish(
+            row | {"episodes": len(self.episodes)},
+            message=f"[{self.label}] episode finished",
+        )
         self._write()
 
     def _report(self) -> None:
-        if self.monitor is not None and not self.monitor.finished and self.monitor.t0 is not None:
-            self.diagnostics.publish(self._row(), message=f"[{self.label}] episode running", log=False)
+        if (
+            self.monitor is not None
+            and not self.monitor.finished
+            and self.monitor.t0 is not None
+        ):
+            self.diagnostics.publish(
+                self._row(), message=f"[{self.label}] episode running", log=False
+            )
 
     def _write(self) -> Path:
         self.output_dir.mkdir(parents=True, exist_ok=True)
@@ -117,6 +142,11 @@ class NavigationEvaluatorNode(LabNode):
         path.write_text(json.dumps(self.episodes, indent=2))
         return path
 
-    def _on_report(self, _req: Trigger.Request, resp: Trigger.Response) -> Trigger.Response:
-        resp.success, resp.message = True, f"{len(self.episodes)} episode(s) -> {self._write()}"
+    def _on_report(
+        self, _req: Trigger.Request, resp: Trigger.Response
+    ) -> Trigger.Response:
+        resp.success, resp.message = (
+            True,
+            f"{len(self.episodes)} episode(s) -> {self._write()}",
+        )
         return resp

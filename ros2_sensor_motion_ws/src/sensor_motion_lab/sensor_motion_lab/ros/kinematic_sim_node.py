@@ -26,7 +26,14 @@ from nav_msgs.msg import Odometry
 from sensor_msgs.msg import JointState, LaserScan
 from tf2_ros import TransformBroadcaster
 
-from ..core import DifferentialDrive, DriveCalibrationError, GridRasterizer, KinematicRobot, Pose2D, RayCaster
+from ..core import (
+    DifferentialDrive,
+    DriveCalibrationError,
+    GridRasterizer,
+    KinematicRobot,
+    Pose2D,
+    RayCaster,
+)
 from ..core import CircleObstacles, SimulatedLidar, SlipNoise
 from .common import LabNode, QoS, RosConv
 
@@ -45,7 +52,9 @@ class KinematicSimNode(LabNode):
 
         self.sim = KinematicRobot(DifferentialDrive(cfg.drive, calib), slip, rng)
         grid = GridRasterizer(0.02).rasterize(self.world)
-        self.lidar = SimulatedLidar(RayCaster(grid, cfg.lidar.range_max), cfg.lidar, rng)
+        self.lidar = SimulatedLidar(
+            RayCaster(grid, cfg.lidar.range_max), cfg.lidar, rng
+        )
 
         self.cmd = Twist()
         self.last_cmd_time = self.get_clock().now()
@@ -80,16 +89,26 @@ class KinematicSimNode(LabNode):
         self.get_logger().warn(f"Teleported (kidnapped) to {self.sim.true_pose}")
 
     def _on_obstacles(self, msg: PoseArray) -> None:
-        self.obstacles = np.array([[p.position.x, p.position.y] for p in msg.poses]).reshape(-1, 2)
+        self.obstacles = np.array(
+            [[p.position.x, p.position.y] for p in msg.poses]
+        ).reshape(-1, 2)
 
     def _step(self) -> None:
-        stale = (self.get_clock().now() - self.last_cmd_time).nanoseconds * 1e-9 > self.cmd_timeout
+        stale = (
+            self.get_clock().now() - self.last_cmd_time
+        ).nanoseconds * 1e-9 > self.cmd_timeout
         v, w = (0.0, 0.0) if stale else (self.cmd.linear.x, self.cmd.angular.z)
         self.sim.step(v, w, self.dt)
         stamp = self.now_msg()
-        self.odom_pub.publish(self._odom(self.sim.odom_pose, self.ODOM_FRAME, stamp, *self.sim.last_twist))
+        self.odom_pub.publish(
+            self._odom(self.sim.odom_pose, self.ODOM_FRAME, stamp, *self.sim.last_twist)
+        )
         self.gt_pub.publish(self._odom(self.sim.true_pose, self.MAP_FRAME, stamp, v, w))
-        self.tf.sendTransform(RosConv.transform(self.sim.odom_pose, self.ODOM_FRAME, self.BASE_FRAME, stamp))
+        self.tf.sendTransform(
+            RosConv.transform(
+                self.sim.odom_pose, self.ODOM_FRAME, self.BASE_FRAME, stamp
+            )
+        )
         js = JointState()
         js.header.stamp = stamp
         js.name = ["left_wheel_joint", "right_wheel_joint"]
@@ -107,15 +126,28 @@ class KinematicSimNode(LabNode):
         msg.range_min, msg.range_max = li.range_min, li.range_max
         ranges = self.lidar.measure(self.sim.true_pose)
         if self.obstacles.size:
-            dyn = CircleObstacles.ranges(self.sim.true_pose, self.lidar.config.angles(), self.obstacles,
-                                         self.obstacle_radius, li.range_max)
-            ranges = np.minimum(ranges, dyn + self.lidar.rng.normal(0.0, li.noise_std, dyn.shape))
+            dyn = CircleObstacles.ranges(
+                self.sim.true_pose,
+                self.lidar.config.angles(),
+                self.obstacles,
+                self.obstacle_radius,
+                li.range_max,
+            )
+            ranges = np.minimum(
+                ranges, dyn + self.lidar.rng.normal(0.0, li.noise_std, dyn.shape)
+            )
         msg.ranges = [float(r) for r in ranges]
         self.scan_pub.publish(msg)
 
-    def _odom(self, pose: Pose2D, frame: str, stamp: TimeMsg, v: float, w: float) -> Odometry:
+    def _odom(
+        self, pose: Pose2D, frame: str, stamp: TimeMsg, v: float, w: float
+    ) -> Odometry:
         msg = Odometry()
-        msg.header.stamp, msg.header.frame_id, msg.child_frame_id = stamp, frame, self.BASE_FRAME
+        msg.header.stamp, msg.header.frame_id, msg.child_frame_id = (
+            stamp,
+            frame,
+            self.BASE_FRAME,
+        )
         msg.pose.pose = RosConv.pose_to_msg(pose)
         msg.twist.twist.linear.x, msg.twist.twist.angular.z = float(v), float(w)
         return msg

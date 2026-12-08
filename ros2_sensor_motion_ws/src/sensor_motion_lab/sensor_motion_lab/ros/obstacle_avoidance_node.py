@@ -24,12 +24,16 @@ class ObstacleAvoidanceNode(LabNode):
     def __init__(self) -> None:
         super().__init__("obstacle_avoidance_node")
         d = AvoidanceConfig()
-        self.controller = ReactiveAvoidanceController(AvoidanceConfig(
-            forward_speed=self.param("forward_speed", d.forward_speed),
-            turn_rate=self.param("turn_rate", d.turn_rate),
-            threshold=self.param("threshold", d.threshold),
-            front_sector=np.radians(self.param("front_sector_deg", float(np.degrees(d.front_sector)))),
-        ))
+        self.controller = ReactiveAvoidanceController(
+            AvoidanceConfig(
+                forward_speed=self.param("forward_speed", d.forward_speed),
+                turn_rate=self.param("turn_rate", d.turn_rate),
+                threshold=self.param("threshold", d.threshold),
+                front_sector=np.radians(
+                    self.param("front_sector_deg", float(np.degrees(d.front_sector)))
+                ),
+            )
+        )
         self.duration = self.param("duration", 0.0)
         self.started = self.get_clock().now()
         self.stopped = False
@@ -40,7 +44,9 @@ class ObstacleAvoidanceNode(LabNode):
         elapsed = (self.get_clock().now() - self.started).nanoseconds * 1e-9
         if self.duration > 0.0 and elapsed >= self.duration:
             if not self.stopped:
-                self.get_logger().info(f"duration {self.duration:.1f} s reached, stopping")
+                self.get_logger().info(
+                    f"duration {self.duration:.1f} s reached, stopping"
+                )
                 self.stopped = True
             self._publish(0.0, 0.0)
             return

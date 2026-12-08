@@ -63,12 +63,15 @@ GREEN, YELLOW, WHITE = (0.2, 0.9, 0.3, 1.0), (1.0, 0.85, 0.2, 0.8), (1.0, 1.0, 1
 
 class LocalizerNode(WarehouseNode):
     CELLS_Z = 0.6  # m, height of the grid cells in RViz
+
     def __init__(self) -> None:
         super().__init__("localizer_node")
         self.rng = np.random.default_rng(self.param("seed", 0))
         self.truth = self.start_pose
         self.hypotheses: list[Hypothesis] = []
-        self._reset_to(self.start_pose.offset(self.param("initial_offset_x", 0.0), 0.0, 0.0))
+        self._reset_to(
+            self.start_pose.offset(self.param("initial_offset_x", 0.0), 0.0, 0.0)
+        )
 
         kind = self.param("motion_model", "odometry")
         self.input = MotionInput.create(self, kind, self._on_control, noise_scale=0.0)
@@ -77,7 +80,10 @@ class LocalizerNode(WarehouseNode):
         self.create_subscription(Int32, "grid_size", self._on_grid_size, 10)
         self.grid_size_from_topic: int | None = None
         self.waiting_scan: LaserScan | None = None
-        self.scans_corrected, self.candidates_scored = 0, 0  # for "candidates per scan" in RViz
+        self.scans_corrected, self.candidates_scored = (
+            0,
+            0,
+        )  # for "candidates per scan" in RViz
         self.logged_grid_size = 0  # the grid size last printed in the terminal
         self.pose_pub = self.create_publisher(PoseStamped, "localizer/pose", 10)
         self.path_pubs = {
@@ -105,14 +111,23 @@ class LocalizerNode(WarehouseNode):
         return self.grid_size_from_topic or self.param("grid_size", 3)
 
     def _localizer(self) -> BestPoseLocalizer:
-        return BestPoseLocalizer(BeamModel(self.world, BeamModelParams(sigma_hit=self.param("sigma_hit", 0.10))))
+        return BestPoseLocalizer(
+            BeamModel(
+                self.world, BeamModelParams(sigma_hit=self.param("sigma_hit", 0.10))
+            )
+        )
 
     # ----- callbacks ------------------------------------------------------------------
     def _reset_to(self, pose: Pose2D) -> None:
         self.dead_reckoning = self.estimate = pose
-        self.trails = {name: PathTrail(self.MAP_FRAME) for name in ("truth", "dead_reckoning", "estimate")}
+        self.trails = {
+            name: PathTrail(self.MAP_FRAME)
+            for name in ("truth", "dead_reckoning", "estimate")
+        }
 
-    def _on_reset(self, _request: Trigger.Request, response: Trigger.Response) -> Trigger.Response:
+    def _on_reset(
+        self, _request: Trigger.Request, response: Trigger.Response
+    ) -> Trigger.Response:
         self._reset_to(self.truth)
         response.success, response.message = True, f"estimates reset to {self.truth}"
         return response
@@ -122,11 +137,15 @@ class LocalizerNode(WarehouseNode):
 
     def _on_grid_size(self, msg: Int32) -> None:
         self.grid_size_from_topic = int(msg.data)
-        if self.waiting_scan is not None:  # the recommendation for this scan has arrived: correct now
+        if (
+            self.waiting_scan is not None
+        ):  # the recommendation for this scan has arrived: correct now
             self._correct(self.waiting_scan)
             self.waiting_scan = None
 
-    def _on_control(self, model: MotionModel, u: VelocityCommand | OdometryReading) -> None:
+    def _on_control(
+        self, model: MotionModel, u: VelocityCommand | OdometryReading
+    ) -> None:
         """Prediction step: move both estimates with the (noise-free) motion model."""
         self.dead_reckoning = model.predict(self.dead_reckoning, u)
         self.estimate = model.predict(self.estimate, u)
@@ -143,7 +162,9 @@ class LocalizerNode(WarehouseNode):
     def _correct(self, msg: LaserScan) -> None:
         """Correction step: among a few candidates around the estimate, keep the most likely one."""
         localizer = self._localizer()
-        self.hypotheses = localizer.evaluate(Convert.scan(msg), self._candidates().generate(self.estimate, self.rng))
+        self.hypotheses = localizer.evaluate(
+            Convert.scan(msg), self._candidates().generate(self.estimate, self.rng)
+        )
         self.estimate = localizer.best(self.hypotheses).pose
         self.scans_corrected += 1
         self.candidates_scored += len(self.hypotheses)
@@ -153,7 +174,10 @@ class LocalizerNode(WarehouseNode):
     def _log_grid_size(self) -> None:
         """Print the number of hypotheses whenever the grid size changes (ML, `ros2 param set`, or at start)."""
         size = self.grid_size
-        if self.param("candidates", "random") != "grid" or size == self.logged_grid_size:
+        if (
+            self.param("candidates", "random") != "grid"
+            or size == self.logged_grid_size
+        ):
             return
         source = "ML" if self.grid_size_from_topic else "fixed"
         self.get_logger().info(
@@ -168,13 +192,20 @@ class LocalizerNode(WarehouseNode):
         pose.header.frame_id, pose.header.stamp = self.MAP_FRAME, stamp
         pose.pose = Convert.pose_msg(self.estimate)
         self.pose_pub.publish(pose)
-        for name, p in (("truth", self.truth), ("dead_reckoning", self.dead_reckoning), ("estimate", self.estimate)):
+        for name, p in (
+            ("truth", self.truth),
+            ("dead_reckoning", self.dead_reckoning),
+            ("estimate", self.estimate),
+        ):
             self.path_pubs[name].publish(self.trails[name].add(p, stamp))
         self.marker_pub.publish(self._markers(stamp))
 
     def _markers(self, stamp) -> MarkerArray:
         mk = MarkerMaker(self.MAP_FRAME, stamp)
-        err_dr, err_est = self.truth.distance_to(self.dead_reckoning), self.truth.distance_to(self.estimate)
+        err_dr, err_est = (
+            self.truth.distance_to(self.dead_reckoning),
+            self.truth.distance_to(self.estimate),
+        )
         label = self.param("label", "")
         text = (
             f"{label}: error {err_est:.2f} m{self._grid_label()}"
@@ -183,7 +214,13 @@ class LocalizerNode(WarehouseNode):
         )
         markers: list[Marker] = [
             mk.delete_all(),
-            mk.text("errors", 0, (self.truth.x, self.truth.y + self.param("text_offset", -0.7)), text, size=0.2),
+            mk.text(
+                "errors",
+                0,
+                (self.truth.x, self.truth.y + self.param("text_offset", -0.7)),
+                text,
+                size=0.2,
+            ),
         ]
         if self.hypotheses and self.param("candidates", "random") == "grid":
             markers += self._grid_cells(mk) if self.param("show_grid", True) else []
@@ -192,7 +229,13 @@ class LocalizerNode(WarehouseNode):
             for i, h in enumerate(self.hypotheses):
                 colour = GREEN if h is best else YELLOW
                 markers.append(
-                    mk.arrow("candidates", i, h.pose, colour, length=0.35 if len(self.hypotheses) <= 9 else 0.12)
+                    mk.arrow(
+                        "candidates",
+                        i,
+                        h.pose,
+                        colour,
+                        length=0.35 if len(self.hypotheses) <= 9 else 0.12,
+                    )
                 )
                 if len(self.hypotheses) <= 9:
                     markers.append(
@@ -216,12 +259,23 @@ class LocalizerNode(WarehouseNode):
             cells[key] = cells.get(key, 0.0) + h.probability
         top, side = max(cells.values()), 0.9 * self.param("grid_spacing", 0.10)
         markers = [
-            mk.box("grid_cells", i, x, y, side, side, 0.02, Heatmap.rgba(p / top, alpha=0.7))
+            mk.box(
+                "grid_cells",
+                i,
+                x,
+                y,
+                side,
+                side,
+                0.02,
+                Heatmap.rgba(p / top, alpha=0.7),
+            )
             for i, ((x, y), p) in enumerate(cells.items())
         ]
         for m in markers:  # above the robot, so the top-down view shows them; see-through so the robot shows too
             m.pose.position.z = self.CELLS_Z
-        best = mk.arrow("candidates", 0, BestPoseLocalizer.best(self.hypotheses).pose, GREEN, 0.35)
+        best = mk.arrow(
+            "candidates", 0, BestPoseLocalizer.best(self.hypotheses).pose, GREEN, 0.35
+        )
         best.pose.position.z = self.CELLS_Z + 0.05
         return [*markers, best]
 
