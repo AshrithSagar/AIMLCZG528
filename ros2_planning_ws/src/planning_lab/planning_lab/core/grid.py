@@ -13,7 +13,6 @@ from dataclasses import dataclass
 
 import numpy as np
 from numpy.typing import NDArray
-
 from sensor_motion_lab.core import GridMap
 from sensor_motion_lab.core.geometry import FloatArray
 
@@ -165,7 +164,7 @@ class PlanningGrid:
 
     def _inside(self) -> NDArray[np.bool_]:
         """Cells inside the arena (exclude the map margin beyond the outer walls)."""
-        from scipy.ndimage import label  # noqa: PLC0415
+        from scipy.ndimage import label
 
         labels, n = label(~self.static_lethal)
         border = set(

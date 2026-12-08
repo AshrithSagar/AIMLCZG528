@@ -363,7 +363,7 @@ class FeatureBasedModel(RangeSensorModel):
     def name(self) -> str:
         return "feature"
 
-    def observed_features(self, scan: Scan) -> list:  # noqa: ANN401 - list[LineFeature]
+    def observed_features(self, scan: Scan) -> list:
         valid = scan.ranges < scan.range_max - 1e-3
         r, a = scan.ranges[valid], scan.angles[valid]
         return self.extractor.extract(np.column_stack((r * np.cos(a), r * np.sin(a))))

@@ -16,7 +16,6 @@ from dataclasses import dataclass
 from typing import Protocol
 
 import numpy as np
-
 from sensor_motion_lab.core import (
     GridMap,
     LikelihoodFieldModel,

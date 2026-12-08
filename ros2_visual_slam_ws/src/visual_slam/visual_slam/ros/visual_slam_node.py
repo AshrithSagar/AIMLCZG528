@@ -191,7 +191,7 @@ class VisualSlamNode(VslamNodeBase):
                 f"Loop closed! ({len(self.pipeline.map.loop_edges)} total), pose graph optimised"
             )
 
-    def _publish_map(self, stamp) -> None:  # noqa: ANN001
+    def _publish_map(self, stamp) -> None:
         assert self.pipeline is not None
         kmap = self.pipeline.map
         self.points_pub.publish(
@@ -219,7 +219,7 @@ class VisualSlamNode(VslamNodeBase):
         )
         self.loop_pub.publish(self._loop_markers(stamp))
 
-    def _loop_markers(self, stamp) -> MarkerArray:  # noqa: ANN001
+    def _loop_markers(self, stamp) -> MarkerArray:
         assert self.pipeline is not None
         kmap = self.pipeline.map
         m = Marker()

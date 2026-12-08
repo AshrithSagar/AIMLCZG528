@@ -17,9 +17,9 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from .camera import PinholeCamera
-from .se3 import SE3, SO3, FloatArray
 from .matching import FeatureMatcher
 from .place_recognition import PlaceRecognizer, RecognitionConfig
+from .se3 import SE3, SO3, FloatArray
 from .tracking import Keyframe, PnpSolver
 
 
@@ -218,8 +218,8 @@ class PoseGraphOptimizer:
 
     def optimize(self, kmap: KeyframeMap) -> float:
         """Optimises keyframe poses in place; returns the final cost."""
-        from scipy.optimize import least_squares  # noqa: PLC0415 - only needed here
-        from scipy.sparse import lil_matrix  # noqa: PLC0415
+        from scipy.optimize import least_squares
+        from scipy.sparse import lil_matrix
 
         t0 = time.perf_counter()
         kfs, edges = kmap.keyframes, kmap.edges

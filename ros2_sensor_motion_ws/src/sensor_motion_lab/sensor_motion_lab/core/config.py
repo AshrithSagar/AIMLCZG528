@@ -55,7 +55,7 @@ class DescriptionConfig:
     @staticmethod
     def locate() -> Path:
         try:
-            from ament_index_python.packages import get_package_share_directory  # noqa: PLC0415
+            from ament_index_python.packages import get_package_share_directory
 
             return (
                 Path(get_package_share_directory("mobile_bot_description")) / "config"

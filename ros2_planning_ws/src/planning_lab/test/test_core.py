@@ -6,7 +6,6 @@ import math
 
 import numpy as np
 import pytest
-
 from planning_lab.core.genetic import GaConfig, GeneticPlanner
 from planning_lab.core.grid import PlanningGrid
 from planning_lab.core.metrics import PathQuality

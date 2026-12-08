@@ -124,7 +124,7 @@ class RgbdPlayerNode(VslamNodeBase):
                 "End of sequence" + (" — looping" if self.loop else "")
             )
 
-    def _publish_ground_truth(self, gt: SE3, stamp) -> None:  # noqa: ANN001 - builtin_interfaces/Time
+    def _publish_ground_truth(self, gt: SE3, stamp) -> None:
         # datasets give *optical*-frame poses in their own world: publish camera_link in `map`, like the SLAM
         self.first_gt = self.first_gt or gt
         ps = RosConv.pose_stamped(

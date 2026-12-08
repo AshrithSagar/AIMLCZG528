@@ -11,7 +11,6 @@ Motion-model experiment: UMBmark square drive + sampling motion model + ATE/RPE.
 
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument
-
 from sensor_motion_lab.launch_builder import FromArg, LabLaunchBuilder, NodeSpec
 
 

@@ -34,20 +34,20 @@ import cv2
 import matplotlib
 
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-import numpy as np  # noqa: E402
+import matplotlib.pyplot as plt
+import numpy as np
 
-from .core.camera import RgbdFrame  # noqa: E402
-from .core.datasets import RgbdSequence, SequenceFactory, SyntheticSource, TumExporter  # noqa: E402
-from .core.depth import DepthEstimatorFactory  # noqa: E402
+from .core.camera import RgbdFrame
+from .core.datasets import RgbdSequence, SequenceFactory, SyntheticSource, TumExporter
+from .core.depth import DepthEstimatorFactory
 from .core.metrics import (
     DepthEvaluator,
     PlaceRecognitionEvaluator,
     PlaceRecognitionReport,
-    Trajectory,  # noqa: E402
+    Trajectory,
     TrajectoryEvaluator,
 )
-from .core.pipeline import SlamConfig, VisualSlamPipeline  # noqa: E402
+from .core.pipeline import SlamConfig, VisualSlamPipeline
 
 
 class SystemInfo:
@@ -63,7 +63,7 @@ class SystemInfo:
             "opencv_threads": cv2.getNumThreads(),
         }
         try:
-            import torch  # noqa: PLC0415
+            import torch
 
             info["torch"] = torch.__version__
             info["cuda_available"] = bool(torch.cuda.is_available())
@@ -233,7 +233,7 @@ class ReportWriter:
             self.gt.write_tum(self.out / "ground_truth.tum")
 
     def _summary(self, runs: list[BackendRun], skipped: dict[str, str]) -> str:
-        fmt = lambda v, s=100: "—" if v is None else f"{v * s:.1f}"  # noqa: E731
+        fmt = lambda v, s=100: "—" if v is None else f"{v * s:.1f}"
         lines = [
             f"# VSLAM benchmark — {self.seq.name}",
             "",

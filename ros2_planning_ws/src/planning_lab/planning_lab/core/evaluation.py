@@ -10,7 +10,6 @@ import math
 from dataclasses import asdict, dataclass
 
 import numpy as np
-
 from sensor_motion_lab.core.geometry import FloatArray
 
 

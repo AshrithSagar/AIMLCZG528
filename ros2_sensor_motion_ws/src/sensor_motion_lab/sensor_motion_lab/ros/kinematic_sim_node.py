@@ -27,14 +27,16 @@ from sensor_msgs.msg import JointState, LaserScan
 from tf2_ros import TransformBroadcaster
 
 from ..core import (
+    CircleObstacles,
     DifferentialDrive,
     DriveCalibrationError,
     GridRasterizer,
     KinematicRobot,
     Pose2D,
     RayCaster,
+    SimulatedLidar,
+    SlipNoise,
 )
-from ..core import CircleObstacles, SimulatedLidar, SlipNoise
 from .common import LabNode, QoS, RosConv
 
 

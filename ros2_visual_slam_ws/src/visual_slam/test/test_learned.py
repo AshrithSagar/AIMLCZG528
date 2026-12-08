@@ -8,8 +8,6 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
-
-from visual_slam.core.metrics import FrameIndexStamps
 from visual_slam.core.backend import LoopQuery
 from visual_slam.core.camera import RgbdFrame
 from visual_slam.core.datasets import SyntheticSource
@@ -17,6 +15,7 @@ from visual_slam.core.depth import DepthEstimator
 from visual_slam.core.matching import DescriptorMatcher, MatcherFactory
 from visual_slam.core.metrics import (
     DepthEvaluator,
+    FrameIndexStamps,
     PlaceRecognitionEvaluator,
     Trajectory,
     TrajectoryEvaluator,
@@ -67,7 +66,7 @@ def test_recognizer_factory() -> None:
 
 
 # ----- trajectories -----------------------------------------------------------------------
-def test_tum_read_and_sim3_alignment(tmp_path) -> None:  # noqa: ANN001
+def test_tum_read_and_sim3_alignment(tmp_path) -> None:
     rng = np.random.default_rng(0)
     gt = Trajectory.empty()
     for i in range(40):
@@ -88,7 +87,7 @@ def test_tum_read_and_sim3_alignment(tmp_path) -> None:  # noqa: ANN001
     assert np.allclose(aligned.positions, gt.positions, atol=1e-4)
 
 
-def test_frame_index_stamps(tmp_path) -> None:  # noqa: ANN001
+def test_frame_index_stamps(tmp_path) -> None:
     rgb = tmp_path / "rgb.txt"
     rgb.write_text(
         "# timestamp filename\n"

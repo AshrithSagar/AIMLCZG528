@@ -56,14 +56,14 @@ class TorchRuntime:
             return False
         return True
 
-    def tensor(self, array: Any) -> Any:  # noqa: ANN401 - numpy in, torch tensor out
+    def tensor(self, array: Any) -> Any:
         return self.torch.from_numpy(array).to(self.device)
 
     def synchronize(self) -> None:
         if self.device.startswith("cuda"):
             self.torch.cuda.synchronize()
 
-    def no_grad(self) -> Any:  # noqa: ANN401 - torch context manager
+    def no_grad(self) -> Any:
         return self.torch.inference_mode()
 
 

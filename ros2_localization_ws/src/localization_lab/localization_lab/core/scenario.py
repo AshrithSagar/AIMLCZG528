@@ -15,7 +15,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
-
 from sensor_motion_lab.core import (
     AvoidanceConfig,
     DifferentialDrive,

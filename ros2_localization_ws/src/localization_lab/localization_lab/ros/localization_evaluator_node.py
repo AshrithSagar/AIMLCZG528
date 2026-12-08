@@ -15,9 +15,8 @@ from __future__ import annotations
 
 from geometry_msgs.msg import PoseStamped, PoseWithCovarianceStamped
 from nav_msgs.msg import Odometry
-from std_srvs.srv import Trigger
-
 from sensor_motion_lab.ros.common import LabNode, PoseBuffer, RosConv
+from std_srvs.srv import Trigger
 
 from ..core.evaluation import LocalizationEvaluator, LocalizationLog
 

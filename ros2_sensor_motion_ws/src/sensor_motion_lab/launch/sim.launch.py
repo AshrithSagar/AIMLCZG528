@@ -8,7 +8,6 @@ Drive it:  ros2 run teleop_twist_keyboard teleop_twist_keyboard
 """
 
 from launch import LaunchDescription
-
 from sensor_motion_lab.launch_builder import LabLaunchBuilder
 
 

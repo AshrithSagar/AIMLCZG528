@@ -20,7 +20,6 @@ The CNN/ORB feature front end and pose estimation live in a separate node
 perception -- stay decoupled, the way a real robot stack is organised.
 """
 
-import time
 from collections import deque
 
 import numpy as np

@@ -16,7 +16,6 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-
 from visual_slam.core.datasets import RgbdSequence, SyntheticSource, TumSequence
 from visual_slam.core.metrics import Trajectory, TrajectoryEvaluator
 from visual_slam.core.pipeline import SlamConfig, VisualSlamPipeline
@@ -27,7 +26,7 @@ from visual_slam.core.tracking import PnpResult, PnpSolver
 class PreviousPnpSolver(PnpSolver):
     """The solver as it was: OpenCV's iterative PnP inside RANSAC, seeded with the motion prior."""
 
-    def solve(self, pts3d, pts2d, guess=None):  # noqa: ANN001, ANN201
+    def solve(self, pts3d, pts2d, guess=None):
         if pts3d.shape[0] < max(self.min_inliers, 6):
             return PnpResult(SE3.identity(), np.zeros(0, dtype=np.intp), False)
         rvec0 = guess.rvec().reshape(3, 1).copy() if guess else np.zeros((3, 1))

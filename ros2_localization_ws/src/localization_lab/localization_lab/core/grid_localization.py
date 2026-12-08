@@ -17,7 +17,6 @@ from dataclasses import dataclass
 
 import numpy as np
 from scipy.ndimage import gaussian_filter, shift
-
 from sensor_motion_lab.core import (
     Angle,
     GridMap,

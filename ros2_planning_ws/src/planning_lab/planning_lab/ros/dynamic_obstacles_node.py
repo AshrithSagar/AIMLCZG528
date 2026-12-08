@@ -12,9 +12,8 @@ the LiDAR sees them, the static /map does not — exactly the situation a replan
 from __future__ import annotations
 
 from geometry_msgs.msg import Pose, PoseArray
-from visualization_msgs.msg import Marker, MarkerArray
-
 from sensor_motion_lab.ros.common import LabNode
+from visualization_msgs.msg import Marker, MarkerArray
 
 from ..core.navigation import Crowd, Walker
 
@@ -57,7 +56,7 @@ class DynamicObstaclesNode(LabNode):
         self.pub.publish(msg)
         self.marker_pub.publish(markers)
 
-    def _cylinder(self, i: int, p: Pose, stamp) -> Marker:  # noqa: ANN001 - builtin Time
+    def _cylinder(self, i: int, p: Pose, stamp) -> Marker:
         m = Marker()
         m.header.frame_id, m.header.stamp = self.MAP_FRAME, stamp
         m.ns, m.id, m.type, m.action = "people", i, Marker.CYLINDER, Marker.ADD

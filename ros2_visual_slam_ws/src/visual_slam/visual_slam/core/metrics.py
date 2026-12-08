@@ -287,7 +287,7 @@ class PlaceRecognitionEvaluator:
 
     def evaluate(
         self, queries: list, keyframe_stamps: list[float], gt: Trajectory
-    ) -> PlaceRecognitionReport:  # noqa: ANN001
+    ) -> PlaceRecognitionReport:
         """`queries`: LoopQuery records (query_id, top_id, verified_id, ms); ids index `keyframe_stamps`."""
         poses = [gt.pose_at(t) for t in keyframe_stamps]
         with_revisit = hits = accepted = false = 0

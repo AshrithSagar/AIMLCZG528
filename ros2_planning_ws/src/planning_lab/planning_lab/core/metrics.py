@@ -6,7 +6,6 @@ import math
 from dataclasses import dataclass
 
 import numpy as np
-
 from sensor_motion_lab.core.geometry import FloatArray
 
 from .grid import PlanningGrid

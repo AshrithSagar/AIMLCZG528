@@ -21,10 +21,9 @@ import numpy as np
 from geometry_msgs.msg import Point, PoseArray, PoseStamped
 from nav_msgs.msg import OccupancyGrid, Path
 from rclpy.time import Time
+from sensor_motion_lab.ros.common import LabNode, QoS, RosConv
 from tf2_ros import Buffer, TransformException, TransformListener
 from visualization_msgs.msg import Marker, MarkerArray
-
-from sensor_motion_lab.ros.common import LabNode, QoS, RosConv
 
 from ..core.genetic import GaConfig, GeneticPlanner
 from ..core.grid import Cell, PlanningGrid
@@ -205,7 +204,7 @@ class PlannerNode(LabNode):
             )
         )
 
-    def _population_markers(self, robot: tuple[float, float], stamp) -> MarkerArray:  # noqa: ANN001 - builtin Time
+    def _population_markers(self, robot: tuple[float, float], stamp) -> MarkerArray:
         """The GA's current population as faint orange polylines (robot -> waypoints -> goal)."""
         assert isinstance(self.planner, GeneticPlanner) and self.goal is not None
         m = Marker()

@@ -10,7 +10,6 @@ Drive around with teleop_twist_keyboard and watch /sensor_model/likelihood in RV
 
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument
-
 from sensor_motion_lab.launch_builder import FromArg, LabLaunchBuilder, NodeSpec
 
 

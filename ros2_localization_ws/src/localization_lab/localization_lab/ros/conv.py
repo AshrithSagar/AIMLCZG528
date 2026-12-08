@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import numpy as np
-
 from sensor_motion_lab.core.geometry import FloatArray
 
 

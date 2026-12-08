@@ -216,8 +216,8 @@ class VslamNodeBase(Node):
     @classmethod
     def main(cls) -> None:
         """console_scripts entry point: `pkg.module:NodeClass.main`."""
-        import rclpy  # noqa: PLC0415
-        from rclpy.executors import ExternalShutdownException  # noqa: PLC0415
+        import rclpy
+        from rclpy.executors import ExternalShutdownException
 
         rclpy.init()
         node = cls()

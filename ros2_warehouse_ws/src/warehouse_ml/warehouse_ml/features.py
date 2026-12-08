@@ -14,7 +14,6 @@ so the model always sees exactly what it was trained on.
 from __future__ import annotations
 
 import numpy as np
-
 from warehouse_lab.models import FloatArray, Pose2D, Scan, SensorModel
 
 

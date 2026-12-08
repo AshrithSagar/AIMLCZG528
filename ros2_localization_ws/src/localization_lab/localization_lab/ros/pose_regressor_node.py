@@ -15,10 +15,9 @@ from pathlib import Path
 
 import numpy as np
 from geometry_msgs.msg import PoseWithCovarianceStamped
-from sensor_msgs.msg import LaserScan
-
 from sensor_motion_lab.core import Scan
 from sensor_motion_lab.ros.common import LabNode, QoS, RosConv
+from sensor_msgs.msg import LaserScan
 
 from ..core.learned import ScanPoseRegressor
 from .conv import CovarianceConv

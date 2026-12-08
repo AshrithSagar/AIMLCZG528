@@ -18,7 +18,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from nav_msgs.msg import Odometry, Path as PathMsg
+from nav_msgs.msg import Odometry
+from nav_msgs.msg import Path as PathMsg
 from std_srvs.srv import Trigger
 
 from ..core import Trajectory, TrajectoryEvaluator

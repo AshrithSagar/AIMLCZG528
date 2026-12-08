@@ -13,7 +13,6 @@ import math
 from dataclasses import dataclass, field, fields
 
 import numpy as np
-
 from sensor_motion_lab.core import Angle, Pose2D
 
 

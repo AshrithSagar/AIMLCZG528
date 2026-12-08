@@ -13,7 +13,6 @@ New goal from the terminal:
 """
 
 from launch import LaunchDescription
-
 from planning_lab.launch_builder import PlanningLaunchBuilder
 
 

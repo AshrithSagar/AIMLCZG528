@@ -24,7 +24,7 @@ from sensor_msgs.msg import LaserScan
 from visualization_msgs.msg import Marker, MarkerArray
 
 from ..models import BeamModel, BeamModelParams, Pose2D, Scan
-from .ros_tools import QoS, Convert, MarkerMaker, WarehouseNode
+from .ros_tools import Convert, MarkerMaker, QoS, WarehouseNode
 
 RED, GREEN, WHITE = (0.9, 0.2, 0.2, 1.0), (0.2, 0.85, 0.3, 1.0), (1.0, 1.0, 1.0, 1.0)
 

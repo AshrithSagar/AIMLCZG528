@@ -21,13 +21,13 @@ from pathlib import Path
 
 import numpy as np
 from geometry_msgs.msg import PoseArray, PoseWithCovarianceStamped
-from nav_msgs.msg import OccupancyGrid, Odometry, Path as PathMsg
+from nav_msgs.msg import OccupancyGrid, Odometry
+from nav_msgs.msg import Path as PathMsg
+from sensor_motion_lab.core import Angle, GridRasterizer, Pose2D, Scan
+from sensor_motion_lab.ros.common import LabNode, PathAccumulator, QoS, RosConv
 from sensor_msgs.msg import LaserScan
 from std_srvs.srv import Trigger
 from tf2_ros import TransformBroadcaster
-
-from sensor_motion_lab.core import Angle, GridRasterizer, Pose2D, Scan
-from sensor_motion_lab.ros.common import LabNode, PathAccumulator, QoS, RosConv
 
 from ..core.common import Localizer, PoseEstimate
 from ..core.grid_localization import GridConfig, GridLocalizer
@@ -177,7 +177,7 @@ class LocalizerNode(LabNode):
                 )
             )
 
-    def _publish_estimate(self, stamp) -> None:  # noqa: ANN001
+    def _publish_estimate(self, stamp) -> None:
         assert self.est is not None
         msg = PoseWithCovarianceStamped()
         msg.header.stamp, msg.header.frame_id = stamp, self.MAP_FRAME

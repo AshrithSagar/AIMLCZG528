@@ -140,7 +140,7 @@ class VisualSlamPipeline:
             timings,
         )
 
-    def _close_loops(self, kf, timings: dict[str, float]) -> bool:  # noqa: ANN001 - Keyframe
+    def _close_loops(self, kf, timings: dict[str, float]) -> bool:
         if self._loop_cooldown > 0:
             self._loop_cooldown -= 1
             return False

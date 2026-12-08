@@ -24,12 +24,12 @@ from typing import Any
 import matplotlib
 
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-import numpy as np  # noqa: E402
-from matplotlib.figure import Figure  # noqa: E402
-from matplotlib.patches import Circle, Ellipse, Rectangle  # noqa: E402
+import matplotlib.pyplot as plt
+import numpy as np
+from matplotlib.figure import Figure
+from matplotlib.patches import Circle, Ellipse, Rectangle
 
-from .core import (  # noqa: E402
+from .core import (
     ArcIntegrator,
     BeamModelParams,
     BeamRangeFinderModel,
@@ -63,8 +63,8 @@ from .core import (  # noqa: E402
     VelocityMotionModel,
     WorldSpec,
 )
-from .core.comparison import AisleScenario, FourModelComparison  # noqa: E402
-from .core.config import RobotConfig  # noqa: E402
+from .core.comparison import AisleScenario, FourModelComparison
+from .core.config import RobotConfig
 
 Metrics = dict[str, Any]
 

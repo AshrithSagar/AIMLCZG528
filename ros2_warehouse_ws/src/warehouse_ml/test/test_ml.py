@@ -3,7 +3,6 @@
 from pathlib import Path
 
 import numpy as np
-
 from warehouse_lab.models import (
     BeamModel,
     GridCandidates,

@@ -25,14 +25,14 @@ from typing import Any
 import matplotlib
 
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-import numpy as np  # noqa: E402
+import matplotlib.pyplot as plt
+import numpy as np
 
-from .core.evaluation import LocalizationEvaluator, LocalizationLog  # noqa: E402
-from .core.grid_localization import GridConfig, GridLocalizer  # noqa: E402
-from .core.learned import ScanFeaturizer, ScanPoseRegressor  # noqa: E402
-from .core.mcl import MclConfig, MonteCarloLocalizer  # noqa: E402
-from .core.scenario import LabWorld, Recording, ScenarioConfig, ScenarioRecorder  # noqa: E402
+from .core.evaluation import LocalizationEvaluator, LocalizationLog
+from .core.grid_localization import GridConfig, GridLocalizer
+from .core.learned import ScanFeaturizer, ScanPoseRegressor
+from .core.mcl import MclConfig, MonteCarloLocalizer
+from .core.scenario import LabWorld, Recording, ScenarioConfig, ScenarioRecorder
 
 DEFAULT_MODEL = Path.home() / "w2_models" / "pose_regressor.npz"
 
@@ -45,7 +45,7 @@ class Replayer:
 
     def run_filter(
         self, loc, snapshots: tuple[float, ...] = ()
-    ) -> tuple[LocalizationLog, dict[float, Any]]:  # noqa: ANN001
+    ) -> tuple[LocalizationLog, dict[float, Any]]:
         log, snaps = LocalizationLog(), {}
         if 0.0 in snapshots:
             snaps[0.0] = self._snapshot(loc)  # the prior: before any scan has been used
@@ -68,7 +68,7 @@ class Replayer:
         return log
 
     @staticmethod
-    def _snapshot(loc) -> Any:  # noqa: ANN001, ANN401
+    def _snapshot(loc) -> Any:
         if isinstance(loc, GridLocalizer):
             return loc.belief_xy().copy()
         return loc.particles.copy()
@@ -201,7 +201,7 @@ class Summary:
             "—"
             if v is None or (isinstance(v, float) and math.isnan(v))
             else f"{v:.{d}f}"
-        )  # noqa: E731
+        )
         r = p["results"]
         lines = [
             "# W2 localization benchmark",

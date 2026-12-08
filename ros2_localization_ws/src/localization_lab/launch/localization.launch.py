@@ -12,7 +12,6 @@ Kidnap the robot (kinematic sim):
 """
 
 from launch import LaunchDescription
-
 from localization_lab.launch_builder import LocalizationLaunchBuilder
 
 

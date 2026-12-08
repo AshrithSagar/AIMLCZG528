@@ -17,7 +17,6 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 
 import numpy as np
-
 from sensor_motion_lab.core.geometry import FloatArray
 
 from .grid import Cell, PlanningGrid
@@ -271,7 +270,7 @@ class DStarLitePlanner(Planner):
             heapq.heappop(self.heap)  # stale entry (lazy deletion)
         return (INF, INF), None
 
-    def _succ(self, u: Cell):  # noqa: ANN202 - generator of (cell, edge cost)
+    def _succ(self, u: Cell):
         for dr, dc, step in PlanningGrid.NEIGHBOURS:
             v = (u[0] + dr, u[1] + dc)
             if self.grid.in_bounds(v):

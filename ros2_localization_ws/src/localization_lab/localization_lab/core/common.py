@@ -15,7 +15,6 @@ from pathlib import Path
 
 import numpy as np
 from numpy.typing import NDArray
-
 from sensor_motion_lab.core import Angle, GridMap, Pose2D, Scan
 from sensor_motion_lab.core.geometry import FloatArray
 
@@ -93,7 +92,7 @@ class ArenaMask:
 
     @staticmethod
     def compute(grid: GridMap) -> NDArray[np.bool_]:
-        from scipy.ndimage import label  # noqa: PLC0415
+        from scipy.ndimage import label
 
         free = ~grid.occupied
         labels, n = label(free)
@@ -163,13 +162,13 @@ class W1Assets:
     @staticmethod
     def config_dir() -> Path:
         try:
-            from ament_index_python.packages import get_package_share_directory  # noqa: PLC0415
+            from ament_index_python.packages import get_package_share_directory
 
             return (
                 Path(get_package_share_directory("mobile_bot_description")) / "config"
             )
         except Exception:  # noqa: BLE001 - not sourced: fall back to the source tree next to sensor_motion_lab
-            import sensor_motion_lab  # noqa: PLC0415
+            import sensor_motion_lab
 
             cand = (
                 Path(sensor_motion_lab.__file__).resolve().parents[2]

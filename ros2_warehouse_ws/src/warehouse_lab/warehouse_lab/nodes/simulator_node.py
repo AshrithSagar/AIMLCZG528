@@ -34,7 +34,7 @@ from ..models import (
     VelocityCommand,
     VelocityMotionModel,
 )
-from .ros_tools import QoS, Convert, MarkerMaker, WarehouseNode
+from .ros_tools import Convert, MarkerMaker, QoS, WarehouseNode
 
 
 class SimulatorNode(WarehouseNode):

@@ -18,24 +18,24 @@ import json
 import math
 import os
 import platform
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 import matplotlib
 
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-import numpy as np  # noqa: E402
+import matplotlib.pyplot as plt
+import numpy as np
+from sensor_motion_lab.core import GridRasterizer, Pose2D, WorldSpec
+from sensor_motion_lab.core.config import RobotConfig
 
-from sensor_motion_lab.core import GridRasterizer, Pose2D, WorldSpec  # noqa: E402
-from sensor_motion_lab.core.config import RobotConfig  # noqa: E402
-
-from .core.genetic import GaConfig, GeneticPlanner  # noqa: E402
-from .core.grid import PlanningGrid  # noqa: E402
-from .core.metrics import PathQuality  # noqa: E402
-from .core.navigation import Crowd, NavConfig, NavigationSimulator, NavLog  # noqa: E402
-from .core.planners import AStarPlanner, DStarLitePlanner, Planner, PlanResult  # noqa: E402
-from .core.w1 import W1Assets  # noqa: E402
+from .core.genetic import GaConfig, GeneticPlanner
+from .core.grid import PlanningGrid
+from .core.metrics import PathQuality
+from .core.navigation import Crowd, NavConfig, NavigationSimulator, NavLog
+from .core.planners import AStarPlanner, DStarLitePlanner, Planner, PlanResult
+from .core.w1 import W1Assets
 
 PlannerFactory = Callable[[PlanningGrid], Planner]
 
@@ -286,7 +286,7 @@ class Summary:
             "—"
             if v is None or (isinstance(v, float) and math.isnan(v))
             else f"{v:.{d}f}"
-        )  # noqa: E731
+        )
         lines = [
             "# W4 path-planning benchmark",
             "",

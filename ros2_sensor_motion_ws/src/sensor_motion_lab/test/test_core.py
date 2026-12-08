@@ -7,8 +7,8 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-
 from sensor_motion_lab.core import (
+    AvoidanceConfig,
     BeamModelParams,
     BeamRangeFinderModel,
     ConsistencyTracker,
@@ -26,9 +26,8 @@ from sensor_motion_lab.core import (
     Pose2D,
     RangeErrorAnalyzer,
     RangeSensorModelFactory,
-    ReactiveAvoidanceController,
-    AvoidanceConfig,
     RayCaster,
+    ReactiveAvoidanceController,
     Scan,
     SdfWorldWriter,
     SlipNoise,

@@ -22,9 +22,8 @@ from pathlib import Path
 import numpy as np
 from geometry_msgs.msg import PoseArray, PoseStamped
 from nav_msgs.msg import OccupancyGrid, Odometry
-from std_srvs.srv import Trigger
-
 from sensor_motion_lab.ros.common import LabNode, QoS
+from std_srvs.srv import Trigger
 
 from ..core.evaluation import EpisodeConfig, EpisodeMonitor
 from ..core.grid import PlanningGrid

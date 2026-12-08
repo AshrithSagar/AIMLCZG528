@@ -35,7 +35,7 @@ from .common import LabNode, QoS, RosConv
 class MarkerFactory:
     """Small helpers so the node reads as 'what to draw', not message plumbing."""
 
-    def __init__(self, frame: str, stamp) -> None:  # noqa: ANN001 - builtin_interfaces/Time
+    def __init__(self, frame: str, stamp) -> None:
         self.frame, self.stamp = frame, stamp
 
     def _base(
@@ -141,7 +141,7 @@ class ModelComparisonNode(LabNode):
         self._publish(log=True)
 
     # ----- parameters ----------------------------------------------------------------
-    def _on_params(self, params) -> SetParametersResult:  # noqa: ANN001 - list[rclpy.Parameter]
+    def _on_params(self, params) -> SetParametersResult:
         for p in params:
             if p.name == "case":
                 value = str(p.value).upper()
@@ -173,7 +173,7 @@ class ModelComparisonNode(LabNode):
                 "\n" + comp.table(self.clear if self.case == "B" else None)
             )
 
-    def _scan(self, s: AisleScenario, stamp) -> LaserScan:  # noqa: ANN001
+    def _scan(self, s: AisleScenario, stamp) -> LaserScan:
         msg = LaserScan()
         msg.header.frame_id, msg.header.stamp = self.BASE_FRAME, stamp
         a = s.angles
@@ -186,7 +186,7 @@ class ModelComparisonNode(LabNode):
         msg.ranges = [float(r) for r in s.z]
         return msg
 
-    def _markers(self, comp: FourModelComparison, stamp) -> MarkerArray:  # noqa: ANN001
+    def _markers(self, comp: FourModelComparison, stamp) -> MarkerArray:
         s, f = comp.s, MarkerFactory(self.MAP_FRAME, stamp)
         origin = (0.0, 0.0)
         ends = [tuple(e) for e in s.endpoints]

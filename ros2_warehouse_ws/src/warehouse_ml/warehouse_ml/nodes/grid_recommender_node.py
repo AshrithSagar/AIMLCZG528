@@ -23,9 +23,8 @@ from geometry_msgs.msg import PoseStamped
 from nav_msgs.msg import Odometry
 from sensor_msgs.msg import LaserScan
 from std_msgs.msg import Int32
-
 from warehouse_lab.models import Angle, BeamModel, Pose2D
-from warehouse_lab.nodes.ros_tools import QoS, Convert, WarehouseNode
+from warehouse_lab.nodes.ros_tools import Convert, QoS, WarehouseNode
 
 from ..features import GridFeatures
 from ..recommender import GridRecommender

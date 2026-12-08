@@ -5,7 +5,6 @@ from __future__ import annotations
 import numpy as np
 from geometry_msgs.msg import PoseArray
 from nav_msgs.msg import OccupancyGrid
-
 from sensor_motion_lab.core import GridMap
 from sensor_motion_lab.core.geometry import FloatArray
 

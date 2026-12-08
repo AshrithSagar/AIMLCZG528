@@ -33,15 +33,15 @@ RViz; a deployed system would instead need stereo, IMU fusion, or learned
 scale priors. This is a good discussion point for the lab writeup.
 """
 
+import cv2
 import numpy as np
 import rclpy
 import sensor_msgs_py.point_cloud2 as pc2
-import cv2
 from cv_bridge import CvBridge
 from geometry_msgs.msg import PoseStamped, TransformStamped
 from nav_msgs.msg import Odometry, Path
 from rclpy.node import Node
-from sensor_msgs.msg import CameraInfo, Image, PointCloud2, PointField
+from sensor_msgs.msg import CameraInfo, Image, PointCloud2
 from std_msgs.msg import Header
 from tf2_ros import TransformBroadcaster
 from tf_transformations import quaternion_from_euler

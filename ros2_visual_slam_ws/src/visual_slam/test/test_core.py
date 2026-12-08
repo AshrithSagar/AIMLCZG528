@@ -6,18 +6,16 @@ import math
 
 import numpy as np
 import pytest
-
 from visual_slam.core.backend import Edge, KeyframeMap, PoseGraphOptimizer
 from visual_slam.core.camera import PinholeCamera
 from visual_slam.core.datasets import SequenceFactory, SyntheticSource, TumExporter
-from visual_slam.core.features import FeatureExtractorFactory
+from visual_slam.core.features import FeatureExtractorFactory, Features
 from visual_slam.core.metrics import Trajectory, TrajectoryEvaluator
 from visual_slam.core.pipeline import SlamConfig, VisualSlamPipeline
+from visual_slam.core.runtime import MissingDependency, TorchRuntime
 from visual_slam.core.se3 import SE3, SO3
 from visual_slam.core.synthetic import LoopTrajectory, SyntheticSequence
 from visual_slam.core.tracking import Keyframe, PnpSolver
-from visual_slam.core.features import Features
-from visual_slam.core.runtime import MissingDependency, TorchRuntime
 
 
 @pytest.fixture(scope="module")
@@ -34,7 +32,7 @@ class _Prefix:
     def __len__(self) -> int:
         return self.n
 
-    def frame(self, i: int):  # noqa: ANN201
+    def frame(self, i: int):
         return self.base.frame(i)
 
     def ground_truth(self, i: int) -> SE3:
@@ -85,7 +83,7 @@ def test_trajectory_is_a_loop() -> None:
     assert np.linalg.norm(a.translation - b.translation) < 1e-9
 
 
-def test_tum_export_roundtrip(tmp_path, source: SyntheticSource) -> None:  # noqa: ANN001
+def test_tum_export_roundtrip(tmp_path, source: SyntheticSource) -> None:
     TumExporter.write(_Prefix(source, 5), tmp_path)
     tum = SequenceFactory.create("tum", str(tmp_path))
     assert len(tum) == 5 and tum.camera == source.camera
@@ -180,7 +178,7 @@ def test_pipeline_tracks_first_segment(source: SyntheticSource) -> None:
     assert rep is not None and rep.ate_rmse_m < 0.05
 
 
-def test_gazebo_world_is_valid_xml(tmp_path) -> None:  # noqa: ANN001
+def test_gazebo_world_is_valid_xml(tmp_path) -> None:
     import xml.dom.minidom
 
     from visual_slam.core.gazebo import GazeboWorldWriter

@@ -15,7 +15,6 @@ Green: the truth. The text under the robot: each one's error, grid size, and can
 from launch import LaunchContext, LaunchDescription
 from launch.actions import DeclareLaunchArgument
 from launch_ros.actions import Node
-
 from warehouse_ml.launch_tools import SlipSimulation, W2Nodes
 
 

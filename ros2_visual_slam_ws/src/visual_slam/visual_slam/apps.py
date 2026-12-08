@@ -63,7 +63,7 @@ class CheckContext:
             k: self.seq.frame(i) for k, i in self.idx.items()
         }
 
-    def timed(self, fn: Any, *args: Any) -> tuple[Any, float]:  # noqa: ANN401
+    def timed(self, fn: Any, *args: Any) -> tuple[Any, float]:
         fn(*args)  # warm-up (first call allocates / compiles)
         t0 = time.perf_counter()
         for _ in range(self.REPEATS):

@@ -9,7 +9,6 @@ RGB-D visual SLAM, end to end.
 """
 
 from launch import LaunchDescription
-
 from visual_slam.launch_builder import VslamLaunchBuilder
 
 

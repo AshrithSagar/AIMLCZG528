@@ -10,7 +10,6 @@ import math
 from dataclasses import dataclass, field
 
 import numpy as np
-
 from sensor_motion_lab.core import (
     Angle,
     DifferentialDrive,
