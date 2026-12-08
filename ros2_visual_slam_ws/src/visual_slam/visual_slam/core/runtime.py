@@ -15,7 +15,7 @@ from __future__ import annotations
 import importlib
 import time
 from types import ModuleType
-from typing import Any
+from typing import Any, Self
 
 
 class MissingDependency(RuntimeError):
@@ -75,7 +75,7 @@ class Stopwatch:
         self.ms = 0.0
         self._t0 = 0.0
 
-    def __enter__(self) -> Stopwatch:
+    def __enter__(self) -> Self:
         if self.runtime:
             self.runtime.synchronize()
         self._t0 = time.perf_counter()

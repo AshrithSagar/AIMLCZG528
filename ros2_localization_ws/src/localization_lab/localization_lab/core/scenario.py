@@ -102,7 +102,7 @@ class ScenarioRecorder:
             )
         )
         rec = Recording()
-        every = int(round(1.0 / (c.scan_rate_hz * c.dt)))
+        every = round(1.0 / (c.scan_rate_hz * c.dt))
         angles = li.angles()
         ranges = lidar.measure(robot.true_pose)
         steps = int(c.duration_s / c.dt)

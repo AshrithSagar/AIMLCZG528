@@ -209,7 +209,7 @@ class FourModelComparison:
 
     @property
     def wall_cell(self) -> int:
-        return int(math.floor(self.s.wall_x / self.s.cell + self.EPS))
+        return math.floor(self.s.wall_x / self.s.cell + self.EPS)
 
     def overlap(self, dx: float) -> float:
         return float(np.mean(self.scan_cells(dx) == self.wall_cell))

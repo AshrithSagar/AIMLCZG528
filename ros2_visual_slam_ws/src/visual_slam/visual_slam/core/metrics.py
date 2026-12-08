@@ -117,7 +117,7 @@ class FrameIndexStamps:
     def apply(self, traj: Trajectory) -> Trajectory:
         out = Trajectory.empty()
         for s, p in zip(traj.stamps, traj.poses):
-            k = int(round(s)) * self.stride
+            k = round(s) * self.stride
             if 0 <= k < len(self.stamps):
                 out.add(float(self.stamps[k]), p)
         return out

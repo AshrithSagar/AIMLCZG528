@@ -59,8 +59,8 @@ class PinholeCamera:
             self.fy * factor,
             self.cx * factor,
             self.cy * factor,
-            int(round(self.width * factor)),
-            int(round(self.height * factor)),
+            round(self.width * factor),
+            round(self.height * factor),
         )
 
     def backproject(self, uv: FloatArray, depth: FloatArray) -> FloatArray:

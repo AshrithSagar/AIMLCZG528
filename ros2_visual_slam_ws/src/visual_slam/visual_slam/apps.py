@@ -55,9 +55,7 @@ class CheckContext:
     def __init__(self, device: str) -> None:
         self.device = device
         self.seq = SyntheticSource()
-        per_loop = int(
-            round(self.seq.seq.trajectory.period * self.seq.seq.trajectory.rate_hz)
-        )
+        per_loop = round(self.seq.seq.trajectory.period * self.seq.seq.trajectory.rate_hz)
         self.idx = {"a": 0, "b": 8, "revisit": per_loop, "opposite": per_loop // 2}
         self.frames: dict[str, RgbdFrame] = {
             k: self.seq.frame(i) for k, i in self.idx.items()

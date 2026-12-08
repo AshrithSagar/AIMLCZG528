@@ -54,8 +54,8 @@ class GridLocalizer(Localizer):
         self.cfg = config
         r = config.resolution
         self.x0, self.y0 = grid.origin_x, grid.origin_y
-        self.w = int(round(grid.width * grid.resolution / r))
-        self.h = int(round(grid.height * grid.resolution / r))
+        self.w = round(grid.width * grid.resolution / r)
+        self.h = round(grid.height * grid.resolution / r)
         xs = self.x0 + (np.arange(self.w) + 0.5) * r
         ys = self.y0 + (np.arange(self.h) + 0.5) * r
         self.cx, self.cy = np.meshgrid(xs, ys)  # (H, W)
@@ -136,7 +136,7 @@ class GridLocalizer(Localizer):
                 order=1,
                 mode="constant",
             )
-        out = np.roll(out, int(round((rot1 + rot2) / self.bin)), axis=0)
+        out = np.roll(out, round((rot1 + rot2) / self.bin), axis=0)
         a = self.cfg.noise
         rot = abs(rot1) + abs(rot2)
         s_xy = max(

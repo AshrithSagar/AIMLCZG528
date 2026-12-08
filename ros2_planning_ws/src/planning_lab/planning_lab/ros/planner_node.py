@@ -15,6 +15,7 @@ planner_node — global planner that replans around moving obstacles.
 
 from __future__ import annotations
 
+import itertools
 import math
 
 import numpy as np
@@ -215,7 +216,7 @@ class PlannerNode(LabNode):
         m.color.r, m.color.g, m.color.b, m.color.a = 1.0, 0.6, 0.0, 0.35
         for chromosome in self.planner.population:
             pts = [robot, *map(tuple, chromosome), self.goal]
-            for a, b in zip(pts[:-1], pts[1:]):
+            for a, b in itertools.pairwise(pts):
                 m.points += [
                     Point(x=float(a[0]), y=float(a[1]), z=0.02),
                     Point(x=float(b[0]), y=float(b[1]), z=0.02),

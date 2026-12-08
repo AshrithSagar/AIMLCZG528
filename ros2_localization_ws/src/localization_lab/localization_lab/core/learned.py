@@ -17,6 +17,7 @@ line of the training loop is readable in class.
 
 from __future__ import annotations
 
+import itertools
 import math
 import time
 from dataclasses import dataclass, field
@@ -76,7 +77,7 @@ class Mlp:
         self.sizes = sizes
         self.W = [
             rng.normal(0, math.sqrt(2.0 / a), (a, b))
-            for a, b in zip(sizes[:-1], sizes[1:])
+            for a, b in itertools.pairwise(sizes)
         ]
         self.b = [np.zeros(b) for b in sizes[1:]]
         self.x_mean = np.zeros(sizes[0])

@@ -228,7 +228,7 @@ class GeneticPlanner(Planner):
     def _initial(
         self, start: tuple[float, float], goal: tuple[float, float]
     ) -> list[Chromosome]:
-        n_seed = int(round(self.cfg.seed_fraction * self.cfg.population))
+        n_seed = round(self.cfg.seed_fraction * self.cfg.population)
         seeds = self._seeds(start, goal, n_seed) if n_seed else []
         return seeds + [
             self._random(start, goal) for _ in range(self.cfg.population - len(seeds))

@@ -156,7 +156,7 @@ class CnnFeatureNode(Node):
         pts_prev = np.float32([self.prev_kp[m.queryIdx].pt for m in good])
         pts_curr = np.float32([kp[m.trainIdx].pt for m in good])
 
-        E, mask = cv2.findEssentialMat(
+        E, _mask = cv2.findEssentialMat(
             pts_curr, pts_prev, self.K, method=cv2.RANSAC, prob=0.999, threshold=1.0
         )
 

@@ -84,7 +84,7 @@ class Planner(ABC):
     def _set_escape(self, start: Cell) -> set[Cell]:
         """Update the cleared zone around the robot; returns every cell whose passability changed."""
         g = self.grid
-        n = int(math.ceil(self.ESCAPE_RADIUS / g.res))
+        n = math.ceil(self.ESCAPE_RADIUS / g.res)
         new = {
             (r, c)
             for r in range(start[0] - n, start[0] + n + 1)

@@ -44,8 +44,8 @@ class PlanningGrid:
         self.cfg = config
         self.res = config.resolution
         self.x0, self.y0 = world.origin_x, world.origin_y
-        self.cols = int(round(world.width * world.resolution / self.res))
-        self.rows = int(round(world.height * world.resolution / self.res))
+        self.cols = round(world.width * world.resolution / self.res)
+        self.rows = round(world.height * world.resolution / self.res)
         xs = self.x0 + (np.arange(self.cols) + 0.5) * self.res
         ys = self.y0 + (np.arange(self.rows) + 0.5) * self.res
         cx, cy = np.meshgrid(xs, ys)
@@ -105,7 +105,7 @@ class PlanningGrid:
 
     # ----- collision checking ----------------------------------------------------- #
     def segment_free(self, a: FloatArray, b: FloatArray) -> bool:
-        n = max(2, int(math.ceil(np.linalg.norm(np.subtract(b, a)) / (self.res / 2))))
+        n = max(2, math.ceil(np.linalg.norm(np.subtract(b, a)) / (self.res / 2)))
         t = np.linspace(0.0, 1.0, n)[:, None]
         return bool(
             self.is_free_xy(np.asarray(a) + t * (np.asarray(b) - np.asarray(a))).all()
