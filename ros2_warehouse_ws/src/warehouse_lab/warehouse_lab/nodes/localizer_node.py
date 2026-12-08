@@ -29,6 +29,12 @@ With wait_for_grid_size := true, each scan waits for a size on grid_size (std_ms
 recommender) before correcting:   /scan -> grid_recommender_node -> grid_size -> localizer_node.
 `label` (e.g. "with ML") is written in front of the error text, `text_offset` moves that text (m).
 `show_grid := false` hides the cells (when two localizers share one RViz).
+
+What the grid shows (W2), all switchable live with `ros2 param set /localizer_node <name> <value>`:
+    show_grid       true    coloured cells: p(robot in this cell), its 3 headings added up
+    show_top        3       the most likely hypotheses: #1 green, #2 and #3 orange (fainter), listed beside the grid
+    show_headings   false   every hypothesis as a small arrow (7x7 grid: 147 arrows, 3 per cell), coloured by p
+    print_grid      false   every probability in the terminal, one table per heading, and the top hypotheses
 """
 
 from __future__ import annotations
@@ -48,6 +54,7 @@ from ..models import (
     BestPoseLocalizer,
     CandidateGenerator,
     GridCandidates,
+    GridSummary,
     Hypothesis,
     MotionModel,
     OdometryReading,
@@ -59,6 +66,11 @@ from .motion_input import MotionInput
 from .ros_tools import Convert, Heatmap, MarkerMaker, PathTrail, QoS, WarehouseNode
 
 GREEN, YELLOW, WHITE = (0.2, 0.9, 0.3, 1.0), (1.0, 0.85, 0.2, 0.8), (1.0, 1.0, 1.0, 1.0)
+TOP_COLOURS = {
+    1: GREEN,
+    2: (1.0, 0.55, 0.1, 0.9),
+    3: (1.0, 0.55, 0.1, 0.55),
+}  # #4 and on: like #3
 
 
 class LocalizerNode(WarehouseNode):
@@ -69,6 +81,9 @@ class LocalizerNode(WarehouseNode):
         self.rng = np.random.default_rng(self.param("seed", 0))
         self.truth = self.start_pose
         self.hypotheses: list[Hypothesis] = []
+        self.generator: CandidateGenerator | None = (
+            None  # the one that made self.hypotheses
+        )
         self._reset_to(
             self.start_pose.offset(self.param("initial_offset_x", 0.0), 0.0, 0.0)
         )
@@ -162,14 +177,32 @@ class LocalizerNode(WarehouseNode):
     def _correct(self, msg: LaserScan) -> None:
         """Correction step: among a few candidates around the estimate, keep the most likely one."""
         localizer = self._localizer()
+        self.generator = self._candidates()
         self.hypotheses = localizer.evaluate(
-            Convert.scan(msg), self._candidates().generate(self.estimate, self.rng)
+            Convert.scan(msg), self.generator.generate(self.estimate, self.rng)
         )
         self.estimate = localizer.best(self.hypotheses).pose
         self.scans_corrected += 1
         self.candidates_scored += len(self.hypotheses)
         self._log_grid_size()
+        self._print_grid()
         self._publish()
+
+    def _summary(self) -> GridSummary | None:
+        """The last scored grid, organised by cell / heading (None unless the candidates were a grid)."""
+        if self.hypotheses and isinstance(self.generator, GridCandidates):
+            return GridSummary(self.hypotheses, self.generator)
+        return None
+
+    def _print_grid(self) -> None:
+        """With print_grid := true: every probability of this scan's grid, and the top hypotheses."""
+        summary = self._summary()
+        if summary is None or not self.param("print_grid", False):
+            return
+        top = summary.top(max(self.param("show_top", 3), 1))
+        self.get_logger().info(
+            "\n" + summary.table() + "\n" + "\n".join(r.describe() for r in top)
+        )
 
     def _log_grid_size(self) -> None:
         """Print the number of hypotheses whenever the grid size changes (ML, `ros2 param set`, or at start)."""
@@ -222,8 +255,9 @@ class LocalizerNode(WarehouseNode):
                 size=0.2,
             ),
         ]
-        if self.hypotheses and self.param("candidates", "random") == "grid":
-            markers += self._grid_cells(mk) if self.param("show_grid", True) else []
+        summary = self._summary()
+        if summary is not None:
+            markers += self._grid_markers(mk, summary)
         elif self.hypotheses:
             best = BestPoseLocalizer.best(self.hypotheses)
             for i, h in enumerate(self.hypotheses):
@@ -251,33 +285,90 @@ class LocalizerNode(WarehouseNode):
                     )
         return MarkerArray(markers=markers)
 
-    def _grid_cells(self, mk: MarkerMaker) -> list[Marker]:
-        """The grid as coloured cells: p(robot in this cell), summed over the cell's headings. Best pose: green arrow."""
-        cells: dict[tuple[float, float], float] = {}
-        for h in self.hypotheses:
-            key = (round(h.pose.x, 3), round(h.pose.y, 3))
-            cells[key] = cells.get(key, 0.0) + h.probability
-        top, side = max(cells.values()), 0.9 * self.param("grid_spacing", 0.10)
-        markers = [
-            mk.box(
-                "grid_cells",
-                i,
-                x,
-                y,
-                side,
-                side,
-                0.02,
-                Heatmap.rgba(p / top, alpha=0.7),
+    def _grid_markers(self, mk: MarkerMaker, summary: GridSummary) -> list[Marker]:
+        """Cells, (optionally) every hypothesis as an arrow, and the top few, all drawn above the robot."""
+        z = self.CELLS_Z  # above the robot, so the top-down view shows them; see-through so the robot shows too
+        markers: list[Marker] = []
+        if self.param("show_grid", True):
+            cells = summary.cells()
+            top, side = max(cells.values()), 0.9 * summary.grid.spacing
+            for i, ((x, y), p) in enumerate(cells.items()):
+                cell = mk.box(
+                    "grid_cells",
+                    i,
+                    x,
+                    y,
+                    side,
+                    side,
+                    0.02,
+                    Heatmap.rgba(p / top, alpha=0.7),
+                )
+                cell.pose.position.z = z
+                markers.append(cell)
+        if self.param("show_headings", False):
+            best = max(h.probability for h in summary.hypotheses)
+            length = 0.8 * summary.grid.spacing
+            markers += [
+                mk.arrow(
+                    "headings",
+                    i,
+                    h.pose,
+                    Heatmap.rgba(h.probability / best, alpha=0.95),
+                    length,
+                    0.012,
+                    z + 0.03,
+                )
+                for i, h in enumerate(summary.hypotheses)
+            ]
+        return markers + self._top_markers(mk, summary, z + 0.06)
+
+    def _top_markers(
+        self, mk: MarkerMaker, summary: GridSummary, z: float
+    ) -> list[Marker]:
+        """The k most likely hypotheses: arrows with their rank, and a list beside the grid."""
+        ranked = summary.top(self.param("show_top", 3))
+        if not ranked:
+            return []
+        markers: list[Marker] = []
+        for r in ranked:
+            colour = TOP_COLOURS.get(r.rank, TOP_COLOURS[3])
+            length = 0.35 if r.rank == 1 else 0.25
+            markers.append(
+                mk.arrow(
+                    "top",
+                    r.rank,
+                    r.hypothesis.pose,
+                    colour,
+                    length,
+                    0.04,
+                    z + 0.01 * r.rank,
+                )
             )
-            for i, ((x, y), p) in enumerate(cells.items())
-        ]
-        for m in markers:  # above the robot, so the top-down view shows them; see-through so the robot shows too
-            m.pose.position.z = self.CELLS_Z
-        best = mk.arrow(
-            "candidates", 0, BestPoseLocalizer.best(self.hypotheses).pose, GREEN, 0.35
+            markers.append(
+                mk.text(
+                    "top_rank",
+                    r.rank,
+                    (r.hypothesis.pose.x, r.hypothesis.pose.y),
+                    f"#{r.rank}",
+                    size=0.1,
+                    rgba=colour[:3] + (1.0,),
+                    z=z + 0.15 + 0.1 * r.rank,
+                )
+            )
+        reach = (summary.grid.size // 2) * summary.grid.spacing
+        c = summary.centre
+        markers.append(
+            mk.text(
+                "top_list",
+                0,
+                (c.x + reach + 0.9, c.y),
+                "\n".join(r.describe() for r in ranked),
+                size=0.11,
+                rgba=WHITE,
+                z=z + 0.4,
+            )
         )
-        best.pose.position.z = self.CELLS_Z + 0.05
-        return [*markers, best]
+        return markers
 
     def _grid_label(self) -> str:
         if self.param("candidates", "random") != "grid":

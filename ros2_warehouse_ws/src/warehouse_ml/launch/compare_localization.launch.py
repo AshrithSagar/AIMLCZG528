@@ -30,7 +30,8 @@ class CompareLocalizationLaunch:
                 namespace="fixed",
                 label=f"without ML ({fixed}x{fixed})",
                 text_offset=-0.7,
-                show_grid=False,  # one set of cells on screen is enough: the ML one
+                show_grid=False,  # one grid on screen is enough: the ML one
+                show_top=0,
             ),
             W2Nodes.localizer(
                 sim_time, 3, ml=True, namespace="ml", label="with ML", text_offset=-1.3

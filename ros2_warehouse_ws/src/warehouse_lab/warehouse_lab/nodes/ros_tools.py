@@ -204,11 +204,18 @@ class MarkerMaker:
         return m
 
     def arrow(
-        self, ns: str, mid: int, pose: Pose2D, rgba: RGBA, length: float = 0.4
+        self,
+        ns: str,
+        mid: int,
+        pose: Pose2D,
+        rgba: RGBA,
+        length: float = 0.4,
+        width: float = 0.06,
+        z: float = 0.15,
     ) -> Marker:
-        m = self._marker(ns, mid, Marker.ARROW, rgba, 0.06)
-        m.scale.x, m.scale.y, m.scale.z = length, 0.06, 0.06
-        m.pose = Convert.pose_msg(pose, z=0.15)
+        m = self._marker(ns, mid, Marker.ARROW, rgba, width)
+        m.scale.x, m.scale.y, m.scale.z = length, width, width
+        m.pose = Convert.pose_msg(pose, z=z)
         return m
 
     def text(

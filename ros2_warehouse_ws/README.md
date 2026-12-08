@@ -106,6 +106,17 @@ ros2 launch warehouse_ml compare_localization.launch.py model_path:=$HOME/grid_m
 
 In RViz, the grid cells are coloured by how likely the robot is to be there: dark purple unlikely, yellow likely; the green arrow is the best pose. The text under the robot shows each localiser's error, its grid size and the candidates it checks per scan on average.
 
+What the localiser shows of its grid, switchable while it runs (`/ml/localizer_node` in the side-by-side launch):
+
+```shell
+ros2 param set /localizer_node show_headings true   # every hypothesis as a small arrow: 7x7 grid = 49 cells x 3 headings = 147
+ros2 param set /localizer_node show_top 5           # the top 5 instead of the top 3 (#1 green, then orange); 0 hides them
+ros2 param set /localizer_node print_grid true      # every probability in the terminal, one table per heading, + the top 3
+ros2 param set /localizer_node show_grid false      # hide the coloured cells
+```
+
+In RViz, tick **Floor cells (0.1 m)** to see the whole floor cut into cells of the same size as the candidate grid: the localiser only scores the small window around its estimate (local), not all 100 x 80 = 8,000 cells of the floor x 3 headings = 24,000 hypotheses (global).
+
 `compare_grid_localization` drives the same patrol (with the same slips) three times, fixed 3x3, fixed 7x7 and ML, and prints:
 
 ```plaintext

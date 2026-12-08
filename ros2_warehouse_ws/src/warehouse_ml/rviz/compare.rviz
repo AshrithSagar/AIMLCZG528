@@ -16,6 +16,17 @@ Visualization Manager:
         Y: 4
         Z: 0
       Color: 160; 160; 164
+    - Class: rviz_default_plugins/Grid
+      Name: Floor cells (0.1 m, like the candidate grid)
+      Enabled: true
+      Cell Size: 0.1
+      Plane Cell Count: 100
+      Offset:
+        X: 5
+        Y: 4
+        Z: 0.001
+      Color: 120; 120; 130
+      Alpha: 0.35
     - Class: rviz_default_plugins/Map
       Name: Map
       Enabled: true

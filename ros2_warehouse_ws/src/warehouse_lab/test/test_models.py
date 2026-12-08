@@ -8,6 +8,8 @@ import pytest
 from warehouse_lab.models import (
     BeamModel,
     BestPoseLocalizer,
+    GridCandidates,
+    GridSummary,
     LidarConfig,
     OdometryMotionModel,
     OdometryReading,
@@ -123,3 +125,22 @@ def test_route_follower_drives_one_lap_back_to_the_start():
         pose.distance_to(Pose2D(1.5, 1.2, 0.0)) < 0.15
         and pose.heading_error_to(Pose2D(1.5, 1.2, 0.0)) < 0.1
     )
+
+
+def test_grid_summary_finds_the_true_cell_and_shows_every_hypothesis(world):
+    truth = Pose2D(1.5, 1.2, 0.0)
+    scan = SimulatedLidar(world, LidarConfig(9, 270.0)).measure(
+        truth, np.random.default_rng(0)
+    )
+    grid = GridCandidates(5, 0.10)
+    hyps = BestPoseLocalizer(BeamModel(world)).evaluate(
+        scan, grid.generate(truth.offset(0.1, -0.1, 0.0), np.random.default_rng())
+    )
+    summary = GridSummary(hyps, grid)
+    best = summary.top(3)
+    assert [r.rank for r in best] == [1, 2, 3]
+    assert best[0].hypothesis.pose.distance_to(truth) < 0.01
+    assert (
+        abs(sum(summary.cells().values()) - 1.0) < 1e-9 and len(summary.cells()) == 25
+    )
+    assert len(summary.table().splitlines()) == 2 + 5  # header, heading titles, 5 rows

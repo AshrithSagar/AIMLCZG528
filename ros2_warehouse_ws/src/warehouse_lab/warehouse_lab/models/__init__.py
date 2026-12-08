@@ -1,6 +1,7 @@
 """The ideas, without ROS: map, sensor, sensor model, motion models, localisation. Plain Python + numpy."""
 
 from .geometry import Angle, FloatArray, Pose2D
+from .grid_summary import GridSummary, RankedHypothesis
 from .lidar import LidarConfig, Scan, SimulatedLidar
 from .localizer import (
     BestPoseLocalizer,
@@ -29,6 +30,7 @@ __all__ = [
     "CandidateGenerator",
     "FloatArray",
     "GridCandidates",
+    "GridSummary",
     "Hypothesis",
     "LidarConfig",
     "MotionModel",
@@ -38,6 +40,7 @@ __all__ = [
     "PatrolRoute",
     "Pose2D",
     "RandomCandidates",
+    "RankedHypothesis",
     "RouteFollower",
     "Scan",
     "SensorModel",
