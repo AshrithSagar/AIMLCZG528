@@ -34,6 +34,8 @@ Keep everything you want to keep inside the `workspace` folder: everything outsi
 
 ## Run (Webinar-1)
 
+Slides: [W1-slides.pdf](../slides/S1-26/W1-slides.pdf)
+
 Drive the robot from a second terminal (after `source install/setup.bash`): `ros2 run teleop_twist_keyboard teleop_twist_keyboard`. Keys: `i` forward, `,` back, `j`/`l` turn.
 
 ### Part 1: the sensor model
@@ -84,6 +86,10 @@ Localisation will be covered in more depth later, in webinar-2.
 - **How do I start my own node?** Subclass `rclpy.node.Node`, give it a name, create its subscriptions (with a callback) and publishers, then `rclpy.spin(node)`. Every node in `warehouse_lab/nodes/` has this shape.
 
 ## Run (Webinar-2)
+
+Slides: [W2-slides.pdf](../slides/S1-26/W2-slides.pdf) · Notes: [W2-notes.pdf](../slides/S1-26/W2-notes.pdf)
+
+First time only: `sudo apt install -y python3-sklearn python3-joblib` (the ML libraries, for the system Python that ROS uses), then `ros2 run warehouse_ml train_grid_model` once.
 
 ```shell
 # The ML workflow: data -> train + check -> model file
